@@ -15,6 +15,10 @@ jobs:
       - run: |
           mkdir -p app/build && python3 tools/make_test_glb.py app/build/test.glb
           gradle :app:testDebugUnitTest :app:assembleDebug
+      - name: Validate the rigged GLB
+        run: |
+          npm install --no-save gltf-validator@2.0.0-dev.3.10
+          node tools/validate.js app/build/rigged.glb
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

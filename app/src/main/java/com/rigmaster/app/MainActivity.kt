@@ -12,6 +12,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import com.rigmaster.app.core.importer.ModelStore
+import com.rigmaster.app.core.rigging.RigEngine
+import com.rigmaster.app.core.rigging.RigSession
 import com.rigmaster.app.ui.navigation.RigMasterNavGraph
 import com.rigmaster.app.ui.theme.RigMasterTheme
 import java.io.File
@@ -25,6 +27,11 @@ class MainActivity : ComponentActivity() {
         val testScreen = intent.getStringExtra("testScreen")
         if (testModel != null) ModelStore.load(this, Uri.fromFile(File(filesDir, File(testModel).name)))
         val crash = CrashReport.take(this)
+        if (testScreen == "fitting" || testScreen == "export") {
+            val geometry = RigEngine.read(ModelStore.current!!.bytes)
+            RigSession.geometry = geometry
+            RigSession.joints = RigEngine.fit(geometry, RigSession.type)
+        }
         setContent {
             RigMasterTheme {
                 var report by remember { mutableStateOf(crash) }

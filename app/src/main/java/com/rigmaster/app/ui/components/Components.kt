@@ -68,7 +68,7 @@ fun GradientButton(text: String, modifier: Modifier = Modifier, enabled: Boolean
     ) {
         Spacer(Modifier.size(42.dp))
         Text(
-            text, Modifier.weight(1f), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+            text, Modifier.weight(1f), color = Color.White, fontSize = 17.sp, maxLines = 1, fontWeight = FontWeight.Bold,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
         Box(Modifier.size(42.dp).background(Color.White.copy(alpha = 0.22f), CircleShape), Alignment.Center) {

@@ -9,7 +9,7 @@ adb logcat -c
 mkdir -p smoke
 adb logcat > smoke/logcat.txt &
 failed=0
-for screen in splash home viewer type analysis; do
+for screen in splash home viewer type analysis fitting export; do
   adb shell am force-stop com.rigmaster.app
   adb shell am start -n com.rigmaster.app/.MainActivity --es testModel test.glb --es testScreen $screen
   sleep 20
@@ -22,9 +22,9 @@ pip install -q pillow
 python3 - <<'PY'
 import base64, io, glob
 from PIL import Image
-shots = [Image.open(f"smoke/{n}.png").convert("RGB") for n in ["splash", "home", "viewer", "type", "analysis"]]
+shots = [Image.open(f"smoke/{n}.png").convert("RGB") for n in ["splash", "home", "viewer", "type", "analysis", "fitting", "export"]]
 w, h = 300, 300 * shots[0].height // shots[0].width
-sheet = Image.new("RGB", (w * 5 + 40, h), "black")
+sheet = Image.new("RGB", (w * 7 + 60, h), "black")
 for i, s in enumerate(shots):
     sheet.paste(s.resize((w, h)), (i * (w + 10), 0))
 out = io.BytesIO()

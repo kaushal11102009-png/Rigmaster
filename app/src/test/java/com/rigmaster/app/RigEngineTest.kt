@@ -29,6 +29,7 @@ class RigEngineTest {
             val g = RigEngine.read(input)
             val joints = RigEngine.fit(g, type)
             val out = RigEngine.export(g, joints)
+            if (type == ModelType.HUMAN) File("build/rigged.glb").writeBytes(out)
             val b = ByteBuffer.wrap(out).order(ByteOrder.LITTLE_ENDIAN)
             assertEquals(out.size, b.getInt(8))
             val length = b.getInt(12)
