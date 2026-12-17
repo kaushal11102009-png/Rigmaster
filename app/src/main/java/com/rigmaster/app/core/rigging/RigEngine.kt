@@ -41,9 +41,8 @@ object RigEngine {
         val binStart = 20 + jsonLength + 8
         require(glb.size >= binStart) { "This GLB has no embedded geometry." }
         val bin = glb.copyOfRange(binStart, binStart + b.getInt(20 + jsonLength))
-        require(!json.optJSONArray("extensionsRequired").toString().let {
-            it.contains("draco") || it.contains("meshopt") || it.contains("quantization")
-        }) { "Compressed models (Draco / meshopt / quantized) cannot be rigged yet." }
+        val required = json.optJSONArray("extensionsRequired")?.toString() ?: ""
+        require(listOf("draco", "meshopt", "quantization").none { it in required }) { "Compressed models (Draco / meshopt / quantized) cannot be rigged yet." }
         require((json.optJSONArray("skins")?.length() ?: 0) == 0) {
             "This model already has a rig. It has been left unchanged."
         }

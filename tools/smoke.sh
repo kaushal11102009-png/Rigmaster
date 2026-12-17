@@ -7,10 +7,13 @@ adb push /tmp/test.glb /data/local/tmp/test.glb
 adb shell run-as com.rigmaster.app mkdir -p files
 adb shell run-as com.rigmaster.app cp /data/local/tmp/test.glb files/test.glb
 adb logcat -c
+mkdir -p smoke
+adb logcat > smoke/logcat.txt &
 adb shell am start -n com.rigmaster.app/.MainActivity --es testModel test.glb
-sleep 25
-mkdir -p smoke && adb exec-out screencap -p > smoke/viewer.png
-adb logcat -d > smoke/logcat.txt
-grep -E -A30 "FATAL EXCEPTION|Fatal signal|>>> com.rigmaster|beginning of crash" smoke/logcat.txt | head -120
-if ! adb shell pidof com.rigmaster.app; then echo "APP CRASHED"; exit 1; fi
+sleep 30
+ALIVE=$(timeout 20 adb shell pidof com.rigmaster.app)
+grep -E -A35 "FATAL EXCEPTION|Fatal signal|Abort message|beginning of crash" smoke/logcat.txt | head -120
+grep -E "Filament|gltfio|com.rigmaster|DEBUG   :" smoke/logcat.txt | head -60
+timeout 30 adb exec-out screencap -p > smoke/viewer.png
+if [ -z "$ALIVE" ]; then echo "APP CRASHED OR DEVICE DIED"; exit 1; fi
 echo "APP ALIVE"
