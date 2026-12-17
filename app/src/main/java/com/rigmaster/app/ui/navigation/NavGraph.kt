@@ -19,9 +19,9 @@ object Routes {
 }
 
 @Composable
-fun RigMasterNavGraph() {
+fun RigMasterNavGraph(startAtViewer: Boolean = false) {
     val nav = rememberNavController()
-    NavHost(navController = nav, startDestination = Routes.SPLASH) {
+    NavHost(navController = nav, startDestination = if (startAtViewer) Routes.VIEWER else Routes.SPLASH) {
         composable(Routes.SPLASH) {
             SplashScreen(onGetStarted = {
                 nav.navigate(Routes.HOME) { popUpTo(Routes.SPLASH) { inclusive = true } }

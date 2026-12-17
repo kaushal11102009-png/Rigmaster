@@ -35,7 +35,11 @@ object ModelStore {
     fun load(context: Context, uri: Uri) {
         var name = "model.glb"
         var length = -1L
-        context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+        if (uri.scheme == "file") {
+            val file = java.io.File(uri.path!!)
+            name = file.name
+            length = file.length()
+        } else context.contentResolver.query(uri, null, null, null, null)?.use { c ->
             if (c.moveToFirst()) {
                 val n = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                 val s = c.getColumnIndex(OpenableColumns.SIZE)
