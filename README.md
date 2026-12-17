@@ -8,37 +8,15 @@ Pure mathematical approach • No cloud dependency • Smooth performance
 
 ---
 
-## Current Progress (Stage 1 + UI complete)
+## Current status
 
-### Done
-- Full project structure (Gradle, Compose, Navigation)
-- Splash Screen
-- Home Screen (Import card, formats, recent models, bottom nav)
-- Model Type Selection Screen (Human / Animal / Quadruped / Bird / Fish / Insect / Robot / Other + custom)
-- 3D Viewer Screen (controls, camera presets, wireframe/mesh/skeleton toggles, model info)
-- Deep Analysis & Processing Screen (progress, report cards, skeleton detection)
-- Export Successful Screen (format selection, file info, download)
-- Core data models (`ImportedModel`, `Bone`, `Skeleton`, `AnalysisReport`)
-- **Mathematical Skeleton Generator** (Human, Quadruped, Bird, Fish, Insect) — no AI
+Works in this build: GLB import, 3D viewer (rotate / zoom / pan, six views), model report read from the file.
 
-### Next
-- Real file picker + model loading
-- Actual 3D renderer (Filament / glTF)
-- Bone fitting to real mesh bounding box / proportions
-- Skin weight generation
-- GLB export
-- Launcher icons
+Not done yet: skeleton fitting on the mesh, skin weights, export, other formats, the full mockup design.
 
----
+## Download
 
-## How to open
-
-1. Clone the repo
-2. Open in **Android Studio** (latest)
-3. Sync Gradle
-4. Run on device / emulator (minSdk 26)
-
-Note: Launcher icons are still missing — Android Studio will show a default icon warning until we add them.
+Get the APK from the **Releases** section. Uninstall the previous test build before installing a new one.
 
 ---
 

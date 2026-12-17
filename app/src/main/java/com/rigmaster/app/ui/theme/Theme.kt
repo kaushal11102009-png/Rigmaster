@@ -39,7 +39,7 @@ private val LightColorScheme = lightColorScheme(
 
 @Composable
 fun RigMasterTheme(
-    darkTheme: Boolean = true, // Force dark theme as per design
+    darkTheme: Boolean = false, // Light theme, matches the mockups
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme

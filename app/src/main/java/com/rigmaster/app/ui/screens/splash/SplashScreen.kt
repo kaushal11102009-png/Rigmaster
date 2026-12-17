@@ -13,6 +13,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import com.rigmaster.app.R
 import com.rigmaster.app.ui.theme.*
 
 @Composable
@@ -56,9 +59,10 @@ fun SplashScreen(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "🤖",
-                    fontSize = 80.sp
+                Image(
+                    painterResource(R.drawable.logo),
+                    contentDescription = "Rig Master",
+                    modifier = Modifier.size(180.dp)
                 )
             }
 
@@ -72,7 +76,7 @@ fun SplashScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "AI-Powered 3D Auto-Rigging",
+                    text = "3D Auto-Rigging",
                     fontSize = 16.sp,
                     color = Color(0xFF546E7A),
                     textAlign = TextAlign.Center
@@ -110,20 +114,12 @@ fun SplashScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                Text(
-                    text = "Already have an account? Sign In",
-                    fontSize = 14.sp,
-                    color = Color(0xFF546E7A)
-                )
-
-                Spacer(modifier = Modifier.height(32.dp))
-
                 // Feature chips
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    FeatureChip("AI Auto-Rig", "One-click rigging")
+                    FeatureChip("Auto-Rig", "One-click rigging")
                     FeatureChip("Pose Ready", "Natural motion")
                     FeatureChip("Export Anywhere", "FBX • OBJ • GLTF")
                 }
@@ -131,7 +127,7 @@ fun SplashScreen(
                 Spacer(modifier = Modifier.height(24.dp))
 
                 Text(
-                    text = "v1.0.0 • Made for Creators",
+                    text = "Early test build • Made for Creators",
                     fontSize = 12.sp,
                     color = Color(0xFF90A4AE)
                 )

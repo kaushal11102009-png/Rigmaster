@@ -11,7 +11,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import com.rigmaster.app.R
+import com.rigmaster.app.core.importer.ModelStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,25 +32,32 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rigmaster.app.ui.theme.*
 
-data class RecentModel(
-    val name: String,
-    val format: String,
-    val size: String,
-    val time: String,
-    val status: String // Rigged, Ready, Pending
-)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
-    onImportClick: () -> Unit
+    onModelLoaded: () -> Unit
 ) {
-    val recentModels = listOf(
-        RecentModel("Cyber_Racer_v2", "GLB", "24.8 MB", "2 hours ago", "Rigged"),
-        RecentModel("Mech_Arm_Pro", "FBX", "18.2 MB", "Yesterday", "Ready"),
-        RecentModel("LowPoly_Hero", "OBJ", "12.6 MB", "Mar 12, 2025", "Pending"),
-        RecentModel("Drone_X4_Studio", "STL", "8.1 MB", "Mar 10, 2025", "Rigged")
-    )
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            busy = true
+            error = null
+            try {
+                withContext(Dispatchers.IO) { ModelStore.load(context, uri) }
+                onModelLoaded()
+            } catch (e: Exception) {
+                error = e.message ?: "Could not read the file."
+            } catch (e: OutOfMemoryError) {
+                error = "Not enough memory for this file."
+            } finally {
+                busy = false
+            }
+        }
+    }
+    val onImportClick = { if (!busy) picker.launch(arrayOf("*/*")) }
 
     Scaffold(
         topBar = {
@@ -49,11 +66,14 @@ fun HomeScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
-                                .background(PrimaryBlue, RoundedCornerShape(8.dp)),
+                                .size(36.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("R", color = Color.White, fontWeight = FontWeight.Bold)
+                            Image(
+                                painterResource(R.drawable.logo),
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize()
+                            )
                         }
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
@@ -71,61 +91,10 @@ fun HomeScreen(
                         }
                     }
                 },
-                actions = {
-                    IconButton(onClick = { }) {
-                        Icon(Icons.Default.Notifications, contentDescription = null)
-                    }
-                    IconButton(onClick = { }) {
-                        Icon(Icons.Default.AccountCircle, contentDescription = null)
-                    }
-                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.White
                 )
             )
-        },
-        bottomBar = {
-            NavigationBar(containerColor = Color.White) {
-                NavigationBarItem(
-                    selected = true,
-                    onClick = { },
-                    icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                    label = { Text("Home") }
-                )
-                NavigationBarItem(
-                    selected = false,
-                    onClick = { },
-                    icon = { Icon(Icons.Default.Folder, contentDescription = null) },
-                    label = { Text("Models") }
-                )
-                NavigationBarItem(
-                    selected = false,
-                    onClick = onImportClick,
-                    icon = {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .background(PrimaryBlue, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null, tint = Color.White)
-                        }
-                    },
-                    label = { Text("Create") }
-                )
-                NavigationBarItem(
-                    selected = false,
-                    onClick = { },
-                    icon = { Icon(Icons.Default.Build, contentDescription = null) },
-                    label = { Text("Rig") }
-                )
-                NavigationBarItem(
-                    selected = false,
-                    onClick = { },
-                    icon = { Icon(Icons.Default.Person, contentDescription = null) },
-                    label = { Text("Profile") }
-                )
-            }
         },
         containerColor = Color(0xFFF5F7FA)
     ) { padding ->
@@ -193,7 +162,7 @@ fun HomeScreen(
                             color = TextDark
                         )
                         Text(
-                            text = "Drag & drop or browse from your device\nto import and rig automatically",
+                            text = "Browse from your device to view\nand inspect your model",
                             fontSize = 13.sp,
                             color = Color.Gray,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -213,7 +182,7 @@ fun HomeScreen(
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Max file size 500 MB • On-device processing",
+                            text = "GLB up to 100 MB • Stays on your phone",
                             fontSize = 11.sp,
                             color = Color.Gray
                         )
@@ -221,153 +190,11 @@ fun HomeScreen(
                 }
             }
 
-            // Supported Formats
             item {
-                Text(
-                    text = "Supported Formats",
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 16.sp,
-                    color = TextDark
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    FormatChip("GLB", true)
-                    FormatChip("GLTF", false)
-                    FormatChip("FBX", false)
-                    FormatChip("OBJ", false)
-                    FormatChip("STL", false)
-                    FormatChip("DAE", false)
-                }
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                error?.let { Text(it, color = ErrorRed) }
+                Text("Supported format in this version: GLB", fontSize = 13.sp, color = Color.Gray)
             }
-
-            // Storage
-            item {
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("Storage Used", fontWeight = FontWeight.Medium)
-                            Text("2.4 GB of 10 GB", color = Color.Gray, fontSize = 13.sp)
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        LinearProgressIndicator(
-                            progress = { 0.24f },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(4.dp)),
-                            color = PrimaryBlue,
-                            trackColor = Color(0xFFE0E0E0)
-                        )
-                    }
-                }
-            }
-
-            // Recent Models
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Recent Models",
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 16.sp
-                    )
-                    TextButton(onClick = { }) {
-                        Text("See All", color = PrimaryBlue)
-                    }
-                }
-            }
-
-            items(recentModels) { model ->
-                RecentModelItem(model)
-            }
-
-            item { Spacer(modifier = Modifier.height(16.dp)) }
         }
-    }
-}
-
-@Composable
-private fun FormatChip(name: String, recommended: Boolean) {
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = if (recommended) PrimaryBlue.copy(alpha = 0.15f) else Color(0xFFF0F0F0),
-        border = if (recommended) androidx.compose.foundation.BorderStroke(1.dp, PrimaryBlue) else null
-    ) {
-        Text(
-            text = name,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            fontSize = 12.sp,
-            fontWeight = if (recommended) FontWeight.Bold else FontWeight.Normal,
-            color = if (recommended) PrimaryBlue else Color.DarkGray
-        )
-    }
-}
-
-@Composable
-private fun RecentModelItem(model: RecentModel) {
-    Card(
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .background(Color(0xFFE3F2FD), RoundedCornerShape(8.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Default.ViewInAr, contentDescription = null, tint = PrimaryBlue)
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(model.name, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                Text(
-                    "${model.format} • ${model.size}",
-                    fontSize = 12.sp,
-                    color = Color.Gray
-                )
-                Text(model.time, fontSize = 11.sp, color = Color.Gray)
-            }
-            StatusChip(model.status)
-        }
-    }
-}
-
-@Composable
-private fun StatusChip(status: String) {
-    val (bg, textColor) = when (status) {
-        "Rigged" -> Color(0xFFE8F5E9) to SuccessGreen
-        "Ready" -> Color(0xFFE3F2FD) to PrimaryBlue
-        else -> Color(0xFFFFF3E0) to WarningOrange
-    }
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = bg
-    ) {
-        Text(
-            text = status,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
-            color = textColor
-        )
     }
 }
