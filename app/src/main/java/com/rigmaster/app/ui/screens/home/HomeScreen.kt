@@ -1,52 +1,65 @@
 package com.rigmaster.app.ui.screens.home
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import com.rigmaster.app.R
-import com.rigmaster.app.core.importer.ModelStore
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.rigmaster.app.ui.theme.*
+import com.rigmaster.app.R
+import com.rigmaster.app.core.importer.ModelStore
+import com.rigmaster.app.ui.components.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3Api::class)
+private fun recents(context: Context): List<Pair<String, String>> =
+    context.getSharedPreferences("recent", Context.MODE_PRIVATE).getString("list", "")!!
+        .split("\n").mapNotNull { line -> line.split("\t").takeIf { it.size == 2 }?.let { it[0] to it[1] } }
+
+private fun remember(context: Context, name: String, uri: Uri) {
+    val list = listOf(name to uri.toString()) + recents(context).filter { it.second != uri.toString() }
+    context.getSharedPreferences("recent", Context.MODE_PRIVATE).edit()
+        .putString("list", list.take(5).joinToString("\n") { "${it.first}\t${it.second}" }).apply()
+}
+
 @Composable
-fun HomeScreen(
-    onModelLoaded: () -> Unit
-) {
+fun HomeScreen(onModelLoaded: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
-            busy = true
-            error = null
+
+    fun open(uri: Uri) {
+        if (busy) return
+        busy = true
+        error = null
+        scope.launch {
             try {
                 withContext(Dispatchers.IO) { ModelStore.load(context, uri) }
+                remember(context, ModelStore.current!!.name.replace('\t', ' '), uri)
                 onModelLoaded()
             } catch (e: Exception) {
                 error = e.message ?: "Could not read the file."
@@ -57,144 +70,70 @@ fun HomeScreen(
             }
         }
     }
-    val onImportClick = { if (!busy) picker.launch(arrayOf("*/*")) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painterResource(R.drawable.logo),
-                                contentDescription = null,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = "RIG MASTER",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp,
-                                color = TextDark
-                            )
-                            Text(
-                                text = "3D RIGGING STUDIO",
-                                fontSize = 10.sp,
-                                color = Color.Gray
-                            )
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.White
-                )
-            )
-        },
-        containerColor = Color(0xFFF5F7FA)
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            item {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Home",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextDark
-                )
-                Text(
-                    text = "Import your 3D models and start rigging in minutes.",
-                    fontSize = 14.sp,
-                    color = Color.Gray
-                )
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            // Keeps access so the file can be reopened from Recent Models.
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
+            open(uri)
+        }
+    }
+    val browse = { picker.launch(arrayOf("*/*")) }
 
-            // Upload Card
-            item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onImportClick() },
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    Page {
+        Header("3D Rigging Studio")
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text("Home", color = Navy, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Import your 3D models and\nstart rigging in minutes.", color = Muted, fontSize = 15.sp)
+            Panel(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.fillMaxWidth().drawBehind {
+                        drawRoundRect(
+                            Blue, cornerRadius = CornerRadius(20.dp.toPx()),
+                            style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(20f, 14f)))
+                        )
+                    }.clickable(onClick = browse).padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    Image(painterResource(R.drawable.upload_art), null, Modifier.fillMaxWidth(0.75f))
+                    Text("Upload your 3D Model", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("Browse from your device\nto import and rig", color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(14.dp))
+                    GradientButton("Import 3D Model", enabled = !busy, onClick = browse)
+                    Spacer(Modifier.height(8.dp))
+                    Text("GLB up to 100 MB • Processed on your phone", color = Muted, fontSize = 11.sp)
+                }
+            }
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            error?.let { Text(it, color = Color(0xFFC62828)) }
+            Text("Supported Formats", color = Navy, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("GLB", "GLTF", "FBX", "OBJ", "STL").forEach { f ->
+                    val on = f == "GLB"
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
+                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                            .background(if (on) Color(0xFFDCEAFF) else Color.White).padding(vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(72.dp)
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(PrimaryBlue, AccentCyan)
-                                    ),
-                                    RoundedCornerShape(16.dp)
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Default.Upload,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(36.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = "Upload your 3D Model",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextDark
-                        )
-                        Text(
-                            text = "Browse from your device to view\nand inspect your model",
-                            fontSize = 13.sp,
-                            color = Color.Gray,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(20.dp))
-                        Button(
-                            onClick = onImportClick,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp),
-                            shape = RoundedCornerShape(25.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
-                        ) {
-                            Icon(Icons.Default.Upload, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Import 3D Model", fontWeight = FontWeight.SemiBold)
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "GLB up to 100 MB • Stays on your phone",
-                            fontSize = 11.sp,
-                            color = Color.Gray
-                        )
+                        Text(f, color = if (on) Blue else Muted, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(if (on) "Ready" else "Soon", color = Muted, fontSize = 10.sp)
                     }
                 }
             }
-
-            item {
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                error?.let { Text(it, color = ErrorRed) }
-                Text("Supported format in this version: GLB", fontSize = 13.sp, color = Color.Gray)
+            val list = recents(context)
+            if (list.isNotEmpty()) Text("Recent Models", color = Navy, fontWeight = FontWeight.Bold)
+            list.forEach { (name, uri) ->
+                Panel(Modifier.fillMaxWidth().clickable { open(Uri.parse(uri)) }) {
+                    Text(name, color = Navy, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text("Tap to open", color = Muted, fontSize = 12.sp)
+                }
             }
+            Spacer(Modifier.height(16.dp))
         }
     }
 }

@@ -1,0 +1,460 @@
+package com.rigmaster.app.core.rigging
+
+import com.rigmaster.app.core.model.ModelType
+import com.rigmaster.app.core.model.Vec3
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+
+data class Joint(val name: String, val parent: Int, val x: Float, val y: Float, val z: Float)
+
+/** World-space geometry of one mesh instance in the file. */
+class Part(val node: Int, val mesh: Int, val primitives: List<FloatArray>)
+
+class Geometry(val json: JSONObject, val bin: ByteArray, val parts: List<Part>) {
+    val lo = FloatArray(3) { Float.MAX_VALUE }
+    val hi = FloatArray(3) { -Float.MAX_VALUE }
+
+    init {
+        for (part in parts) for (p in part.primitives) for (i in p.indices) {
+            lo[i % 3] = min(lo[i % 3], p[i])
+            hi[i % 3] = max(hi[i % 3], p[i])
+        }
+    }
+}
+
+/**
+ * Fits a skeleton to the mesh, computes distance-based skin weights and writes a rigged GLB.
+ * Pure maths, no AI. The model is expected to be upright (+Y) and facing +Z, as glTF specifies.
+ */
+object RigEngine {
+
+    fun read(glb: ByteArray): Geometry {
+        val b = ByteBuffer.wrap(glb).order(ByteOrder.LITTLE_ENDIAN)
+        val jsonLength = b.getInt(12)
+        val json = JSONObject(String(glb, 20, jsonLength, Charsets.UTF_8))
+        val binStart = 20 + jsonLength + 8
+        require(glb.size >= binStart) { "This GLB has no embedded geometry." }
+        val bin = glb.copyOfRange(binStart, binStart + b.getInt(20 + jsonLength))
+        require(!json.optJSONArray("extensionsRequired").toString().let {
+            it.contains("draco") || it.contains("meshopt") || it.contains("quantization")
+        }) { "Compressed models (Draco / meshopt / quantized) cannot be rigged yet." }
+        require((json.optJSONArray("skins")?.length() ?: 0) == 0) {
+            "This model already has a rig. It has been left unchanged."
+        }
+
+        val nodes = json.getJSONArray("nodes")
+        val meshes = json.getJSONArray("meshes")
+        val accessors = json.getJSONArray("accessors")
+        val views = json.getJSONArray("bufferViews")
+        val data = ByteBuffer.wrap(bin).order(ByteOrder.LITTLE_ENDIAN)
+        val parts = ArrayList<Part>()
+
+        fun positions(index: Int): FloatArray {
+            val a = accessors.getJSONObject(index)
+            require(a.getInt("componentType") == 5126 && a.has("bufferView") && !a.has("sparse")) {
+                "This vertex format is not supported yet."
+            }
+            val v = views.getJSONObject(a.getInt("bufferView"))
+            val start = v.optInt("byteOffset") + a.optInt("byteOffset")
+            val stride = v.optInt("byteStride", 12)
+            return FloatArray(a.getInt("count") * 3) { data.getFloat(start + it / 3 * stride + it % 3 * 4) }
+        }
+
+        fun visit(index: Int, parent: FloatArray, depth: Int) {
+            require(depth < 256) { "Node tree is too deep." }
+            val node = nodes.getJSONObject(index)
+            val world = multiply(parent, local(node))
+            if (node.has("mesh")) {
+                val mesh = node.getInt("mesh")
+                val prims = meshes.getJSONObject(mesh).getJSONArray("primitives")
+                parts.add(Part(index, mesh, List(prims.length()) { i ->
+                    val p = positions(prims.getJSONObject(i).getJSONObject("attributes").getInt("POSITION"))
+                    transform(world, p)
+                }))
+            }
+            val children = node.optJSONArray("children") ?: return
+            for (i in 0 until children.length()) visit(children.getInt(i), world, depth + 1)
+        }
+
+        val roots = json.getJSONArray("scenes").getJSONObject(json.optInt("scene")).getJSONArray("nodes")
+        for (i in 0 until roots.length()) visit(roots.getInt(i), identity(), 0)
+        require(parts.isNotEmpty()) { "No mesh found in this file." }
+        return Geometry(json, bin, parts)
+    }
+
+    // ---------------- skeleton fitting ----------------
+
+    fun fit(g: Geometry, type: ModelType): List<Joint> =
+        if (type == ModelType.HUMAN || type == ModelType.ROBOT) fitHumanoid(g) else fitTemplate(g, type)
+
+    private fun fitHumanoid(g: Geometry): List<Joint> {
+        val pts = g.parts.flatMap { it.primitives }
+        val h = g.hi[1] - g.lo[1]
+        val cx = (g.lo[0] + g.hi[0]) / 2
+        val cz = (g.lo[2] + g.hi[2]) / 2
+
+        /** Centre of the vertices that pass the filter, or null if there are none. */
+        fun centre(filter: (Float, Float, Float) -> Boolean): FloatArray? {
+            val lo = FloatArray(3) { Float.MAX_VALUE }
+            val hi = FloatArray(3) { -Float.MAX_VALUE }
+            for (p in pts) for (i in p.indices step 3) {
+                if (!filter(p[i] - cx, (p[i + 1] - g.lo[1]) / h, p[i + 2])) continue
+                for (k in 0..2) {
+                    lo[k] = min(lo[k], p[i + k])
+                    hi[k] = max(hi[k], p[i + k])
+                }
+            }
+            return if (lo[0] > hi[0]) null else FloatArray(3) { (lo[it] + hi[it]) / 2 }
+        }
+
+        fun torsoZ(y: Float) = centre { x, ny, _ -> abs(x) < 0.08f * h && abs(ny - y) < 0.03f }?.get(2) ?: cz
+
+        val joints = ArrayList<Joint>()
+        fun add(name: String, parent: Int, x: Float, y: Float, z: Float): Int {
+            joints.add(Joint(name, parent, x, g.lo[1] + y * h, z))
+            return joints.size - 1
+        }
+
+        val root = add("Root", -1, cx, 0f, cz)
+        val hips = add("Hips", root, cx, 0.52f, torsoZ(0.52f))
+        val spine = add("Spine", hips, cx, 0.60f, torsoZ(0.60f))
+        val chest = add("Chest", spine, cx, 0.70f, torsoZ(0.70f))
+        val neck = add("Neck", chest, cx, 0.83f, torsoZ(0.83f))
+        add("Head", neck, cx, 0.89f, torsoZ(0.91f))
+
+        // Arms: the hand is the part of the mesh furthest from the middle on each side.
+        val half = (g.hi[0] - g.lo[0]) / 2
+        for ((side, s) in listOf("Left" to 1f, "Right" to -1f)) {
+            val shoulderX = cx + s * 0.11f * h
+            val shoulderY = 0.79f
+            val tip = centre { x, ny, _ -> x * s > half * 0.93f && ny > 0.3f }
+            val handX = tip?.get(0) ?: (cx + s * half)
+            val handY = if (tip != null) (tip[1] - g.lo[1]) / h else 0.5f
+            val handZ = tip?.get(2) ?: cz
+            val z = torsoZ(shoulderY)
+            fun along(t: Float, name: String, parent: Int) = add(
+                side + name, parent,
+                shoulderX + (handX - shoulderX) * t,
+                shoulderY + (handY - shoulderY) * t,
+                z + (handZ - z) * t
+            )
+            val clavicle = add("${side}Shoulder", chest, cx + s * 0.04f * h, 0.79f, z)
+            val upper = along(0f, "UpperArm", clavicle)
+            val elbow = along(0.45f, "Elbow", upper)
+            val wrist = along(0.85f, "Wrist", elbow)
+            along(1f, "Hand", wrist)
+        }
+
+        // Legs: centre of each half of the body at hip, knee and ankle height.
+        for ((side, s) in listOf("Left" to 1f, "Right" to -1f)) {
+            fun leg(y: Float) = centre { x, ny, _ -> x * s > 0f && x * s < 0.2f * h && abs(ny - y) < 0.03f }
+                ?: floatArrayOf(cx + s * 0.06f * h, 0f, cz)
+            val knee = leg(0.28f)
+            val ankle = leg(0.07f)
+            val top = leg(0.40f)
+            val upper = add("${side}UpperLeg", hips, top[0], 0.50f, top[2])
+            val k = add("${side}Knee", upper, knee[0], 0.28f, knee[2])
+            val a = add("${side}Ankle", k, ankle[0], 0.06f, ankle[2])
+            val foot = centre { x, ny, _ -> x * s > 0f && ny < 0.04f }
+            add("${side}Foot", a, foot?.get(0) ?: ankle[0], 0.015f, foot?.get(2) ?: ankle[2])
+        }
+        return joints
+    }
+
+    /** Animals and others: a proportional template scaled to the model's bounding box. */
+    private fun fitTemplate(g: Geometry, type: ModelType): List<Joint> {
+        val bones = SkeletonGenerator.generate(type, 1f, 1f, 1f).bones
+        val lo = FloatArray(3) { axis -> bones.minOf { it.position.axis(axis) } }
+        val hi = FloatArray(3) { axis -> bones.maxOf { it.position.axis(axis) } }
+        fun place(v: Vec3, axis: Int): Float {
+            val span = hi[axis] - lo[axis]
+            val t = if (span < 1e-6f) 0.5f else (v.axis(axis) - lo[axis]) / span
+            return g.lo[axis] + (g.hi[axis] - g.lo[axis]) * (0.08f + 0.84f * t)
+        }
+        return bones.map { bone ->
+            Joint(
+                bone.name, bones.indexOfFirst { it.name == bone.parentName },
+                place(bone.position, 0), place(bone.position, 1), place(bone.position, 2)
+            )
+        }
+    }
+
+    private fun Vec3.axis(i: Int) = when (i) { 0 -> x; 1 -> y; else -> z }
+
+    // ---------------- skin weights ----------------
+
+    private class Segment(val joint: Int, val a: Joint, val bx: Float, val by: Float, val bz: Float)
+
+    /** Each joint drives the bone running from it to each of its children. */
+    private fun segments(joints: List<Joint>): List<Segment> {
+        val out = ArrayList<Segment>()
+        for ((i, j) in joints.withIndex()) {
+            if (j.name == "Root" && joints.size > 1) continue
+            val children = joints.filter { it.parent == i }
+            if (children.isEmpty()) out.add(Segment(i, j, j.x, j.y, j.z))
+            else children.forEach { out.add(Segment(i, j, it.x, it.y, it.z)) }
+        }
+        return out
+    }
+
+    /** Four joint indices and four weights (summing to 1) for every vertex. */
+    fun weights(positions: FloatArray, joints: List<Joint>): Pair<ShortArray, FloatArray> {
+        val segments = segments(joints)
+        val count = positions.size / 3
+        val ids = ShortArray(count * 4)
+        val values = FloatArray(count * 4)
+        val best = FloatArray(joints.size)
+        for (v in 0 until count) {
+            val px = positions[v * 3]
+            val py = positions[v * 3 + 1]
+            val pz = positions[v * 3 + 2]
+            best.fill(Float.MAX_VALUE)
+            for (s in segments) {
+                val dx = s.bx - s.a.x
+                val dy = s.by - s.a.y
+                val dz = s.bz - s.a.z
+                val len = dx * dx + dy * dy + dz * dz
+                val t = if (len < 1e-12f) 0f else
+                    (((px - s.a.x) * dx + (py - s.a.y) * dy + (pz - s.a.z) * dz) / len).coerceIn(0f, 1f)
+                val ex = px - s.a.x - dx * t
+                val ey = py - s.a.y - dy * t
+                val ez = pz - s.a.z - dz * t
+                best[s.joint] = min(best[s.joint], ex * ex + ey * ey + ez * ez)
+            }
+            val nearest = IntArray(4) { -1 }
+            for (j in best.indices) {
+                if (best[j] == Float.MAX_VALUE) continue
+                var k = 3
+                if (nearest[k] >= 0 && best[nearest[k]] <= best[j]) continue
+                while (k > 0 && (nearest[k - 1] < 0 || best[nearest[k - 1]] > best[j])) {
+                    nearest[k] = nearest[k - 1]
+                    k--
+                }
+                nearest[k] = j
+            }
+            val first = max(best[nearest[0]], 1e-12f)
+            var total = 0f
+            for (k in 0..3) {
+                val j = nearest[k]
+                if (j < 0) continue
+                // Fast fall-off so that each limb follows mainly its own bone.
+                val r = first / max(best[j], 1e-12f)
+                var w = r * r * r * r
+                if (w < 0.01f) w = 0f
+                ids[v * 4 + k] = if (w > 0f) j.toShort() else 0
+                values[v * 4 + k] = w
+                total += w
+            }
+            for (k in 0..3) values[v * 4 + k] /= total
+        }
+        return ids to values
+    }
+
+    // ---------------- export ----------------
+
+    /** Returns a new GLB. The input bytes are never modified. */
+    fun export(g: Geometry, joints: List<Joint>): ByteArray {
+        val json = JSONObject(g.json.toString())
+        val nodes = json.getJSONArray("nodes")
+        val meshes = json.getJSONArray("meshes")
+        val accessors = json.getJSONArray("accessors")
+        val views = json.getJSONArray("bufferViews")
+        val bin = ByteArrayOutputStream()
+        bin.write(g.bin)
+
+        fun accessor(bytes: ByteArray, componentType: Int, count: Int, type: String): Int {
+            while (bin.size() % 4 != 0) bin.write(0)
+            views.put(JSONObject().put("buffer", 0).put("byteOffset", bin.size()).put("byteLength", bytes.size))
+            bin.write(bytes)
+            accessors.put(
+                JSONObject().put("bufferView", views.length() - 1).put("componentType", componentType)
+                    .put("count", count).put("type", type)
+            )
+            return accessors.length() - 1
+        }
+
+        fun buffer(size: Int) = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN)
+
+        // Joint nodes (translation relative to the parent).
+        val base = nodes.length()
+        for ((i, j) in joints.withIndex()) {
+            val p = if (j.parent >= 0) joints[j.parent] else Joint("", -1, 0f, 0f, 0f)
+            val node = JSONObject().put("name", j.name)
+                .put("translation", JSONArray(listOf((j.x - p.x).toDouble(), (j.y - p.y).toDouble(), (j.z - p.z).toDouble())))
+            val children = joints.indices.filter { joints[it].parent == i }
+            if (children.isNotEmpty()) node.put("children", JSONArray(children.map { base + it }))
+            nodes.put(node)
+        }
+        val inverse = buffer(joints.size * 64)
+        for (j in joints) {
+            val m = identity()
+            m[12] = -j.x
+            m[13] = -j.y
+            m[14] = -j.z
+            m.forEach { inverse.putFloat(it) }
+        }
+        val skin = JSONObject()
+            .put("joints", JSONArray(joints.indices.map { base + it }))
+            .put("inverseBindMatrices", accessor(inverse.array(), 5126, joints.size, "MAT4"))
+            .put("skeleton", base)
+        json.put("skins", JSONArray().put(skin))
+
+        // A skinned mesh ignores its node transform, so vertices are rewritten in world space.
+        val used = HashSet<Int>()
+        for (part in g.parts) {
+            val node = nodes.getJSONObject(part.node)
+            var meshIndex = part.mesh
+            if (!used.add(meshIndex)) {
+                meshes.put(JSONObject(meshes.getJSONObject(part.mesh).toString()))
+                meshIndex = meshes.length() - 1
+                node.put("mesh", meshIndex)
+            }
+            val world = worldOf(g.json, part.node)
+            val prims = meshes.getJSONObject(meshIndex).getJSONArray("primitives")
+            for ((p, positions) in part.primitives.withIndex()) {
+                val prim = prims.getJSONObject(p)
+                val attr = JSONObject(prim.getJSONObject("attributes").toString())
+                val count = positions.size / 3
+                val pos = buffer(positions.size * 4)
+                positions.forEach { pos.putFloat(it) }
+                val posAccessor = accessor(pos.array(), 5126, count, "VEC3")
+                accessors.getJSONObject(posAccessor)
+                    .put("min", JSONArray(List(3) { a -> (0 until count).minOf { positions[it * 3 + a] }.toDouble() }))
+                    .put("max", JSONArray(List(3) { a -> (0 until count).maxOf { positions[it * 3 + a] }.toDouble() }))
+                attr.put("POSITION", posAccessor)
+
+                // Normals and tangents must be turned the same way as the positions.
+                for ((key, size) in listOf("NORMAL" to 3, "TANGENT" to 4)) {
+                    if (!attr.has(key)) continue
+                    val source = readFloats(g, attr.getInt(key), size)
+                    if (source == null) {
+                        attr.remove(key)
+                        continue
+                    }
+                    val m = if (key == "NORMAL") normalMatrix(world) else world
+                    for (i in 0 until count) {
+                        val o = i * size
+                        val x = source[o]
+                        val y = source[o + 1]
+                        val z = source[o + 2]
+                        val nx = m[0] * x + m[4] * y + m[8] * z
+                        val ny = m[1] * x + m[5] * y + m[9] * z
+                        val nz = m[2] * x + m[6] * y + m[10] * z
+                        val len = max(kotlin.math.sqrt(nx * nx + ny * ny + nz * nz), 1e-12f)
+                        source[o] = nx / len
+                        source[o + 1] = ny / len
+                        source[o + 2] = nz / len
+                    }
+                    val out = buffer(source.size * 4)
+                    source.forEach { out.putFloat(it) }
+                    attr.put(key, accessor(out.array(), 5126, count, if (size == 3) "VEC3" else "VEC4"))
+                }
+
+                val (ids, values) = weights(positions, joints)
+                val idBytes = buffer(ids.size * 2)
+                ids.forEach { idBytes.putShort(it) }
+                val weightBytes = buffer(values.size * 4)
+                values.forEach { weightBytes.putFloat(it) }
+                attr.put("JOINTS_0", accessor(idBytes.array(), 5123, count, "VEC4"))
+                attr.put("WEIGHTS_0", accessor(weightBytes.array(), 5126, count, "VEC4"))
+                prim.put("attributes", attr)
+            }
+            node.put("skin", 0)
+        }
+
+        val scene = json.getJSONArray("scenes").getJSONObject(json.optInt("scene"))
+        scene.getJSONArray("nodes").put(base)
+        while (bin.size() % 4 != 0) bin.write(0)
+        json.getJSONArray("buffers").getJSONObject(0).put("byteLength", bin.size())
+
+        var text = json.toString().toByteArray(Charsets.UTF_8)
+        text += ByteArray((4 - text.size % 4) % 4) { ' '.code.toByte() }
+        val out = buffer(28 + text.size + bin.size())
+        out.putInt(0x46546C67).putInt(2).putInt(out.capacity())
+        out.putInt(text.size).putInt(0x4E4F534A).put(text)
+        out.putInt(bin.size()).putInt(0x004E4942).put(bin.toByteArray())
+        return out.array()
+    }
+
+    private fun readFloats(g: Geometry, index: Int, size: Int): FloatArray? {
+        val a = g.json.getJSONArray("accessors").getJSONObject(index)
+        if (a.getInt("componentType") != 5126 || !a.has("bufferView") || a.has("sparse")) return null
+        val v = g.json.getJSONArray("bufferViews").getJSONObject(a.getInt("bufferView"))
+        val start = v.optInt("byteOffset") + a.optInt("byteOffset")
+        val stride = v.optInt("byteStride", size * 4)
+        val data = ByteBuffer.wrap(g.bin).order(ByteOrder.LITTLE_ENDIAN)
+        return FloatArray(a.getInt("count") * size) { data.getFloat(start + it / size * stride + it % size * 4) }
+    }
+
+    // ---------------- matrices (column major) ----------------
+
+    private fun identity() = FloatArray(16) { if (it % 5 == 0) 1f else 0f }
+
+    private fun multiply(a: FloatArray, b: FloatArray) = FloatArray(16) { i ->
+        val c = i / 4
+        val r = i % 4
+        a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]
+    }
+
+    private fun transform(m: FloatArray, p: FloatArray) = FloatArray(p.size) { i ->
+        val o = i - i % 3
+        val r = i % 3
+        m[r] * p[o] + m[4 + r] * p[o + 1] + m[8 + r] * p[o + 2] + m[12 + r]
+    }
+
+    private fun normalMatrix(m: FloatArray): FloatArray {
+        val out = identity()
+        // Cofactor matrix of the upper 3x3.
+        for (c in 0..2) for (r in 0..2) {
+            val c1 = (c + 1) % 3
+            val c2 = (c + 2) % 3
+            val r1 = (r + 1) % 3
+            val r2 = (r + 2) % 3
+            out[c * 4 + r] = m[c1 * 4 + r1] * m[c2 * 4 + r2] - m[c2 * 4 + r1] * m[c1 * 4 + r2]
+        }
+        return out
+    }
+
+    private fun worldOf(json: JSONObject, index: Int): FloatArray {
+        val nodes = json.getJSONArray("nodes")
+        val parent = IntArray(nodes.length()) { -1 }
+        for (i in 0 until nodes.length()) {
+            val c = nodes.getJSONObject(i).optJSONArray("children") ?: continue
+            for (k in 0 until c.length()) parent[c.getInt(k)] = i
+        }
+        var m = local(nodes.getJSONObject(index))
+        var i = parent[index]
+        while (i >= 0) {
+            m = multiply(local(nodes.getJSONObject(i)), m)
+            i = parent[i]
+        }
+        return m
+    }
+
+    fun local(node: JSONObject): FloatArray {
+        node.optJSONArray("matrix")?.let { a -> return FloatArray(16) { a.getDouble(it).toFloat() } }
+        val t = node.optJSONArray("translation")
+        val r = node.optJSONArray("rotation")
+        val s = node.optJSONArray("scale")
+        fun get(a: JSONArray?, i: Int, d: Float) = a?.getDouble(i)?.toFloat() ?: d
+        val x = get(r, 0, 0f)
+        val y = get(r, 1, 0f)
+        val z = get(r, 2, 0f)
+        val w = get(r, 3, 1f)
+        val sx = get(s, 0, 1f)
+        val sy = get(s, 1, 1f)
+        val sz = get(s, 2, 1f)
+        return floatArrayOf(
+            (1 - 2 * (y * y + z * z)) * sx, 2 * (x * y + z * w) * sx, 2 * (x * z - y * w) * sx, 0f,
+            2 * (x * y - z * w) * sy, (1 - 2 * (x * x + z * z)) * sy, 2 * (y * z + x * w) * sy, 0f,
+            2 * (x * z + y * w) * sz, 2 * (y * z - x * w) * sz, (1 - 2 * (x * x + y * y)) * sz, 0f,
+            get(t, 0, 0f), get(t, 1, 0f), get(t, 2, 0f), 1f
+        )
+    }
+}

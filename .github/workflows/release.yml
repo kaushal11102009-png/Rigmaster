@@ -18,6 +18,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Test rigging maths
+        run: |
+          mkdir -p app/build && python3 tools/make_test_glb.py app/build/test.glb
+          gradle :app:testDebugUnitTest
       - name: Build APK
         run: gradle :app:assembleDebug --stacktrace
         env:
@@ -29,4 +33,4 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk RigMaster-0.1.${{ github.run_number }}.apk
           gh release create "v0.1.${{ github.run_number }}" RigMaster-0.1.${{ github.run_number }}.apk \
             --target "$GITHUB_SHA" --title "Rig Master 0.1.${{ github.run_number }}" \
-            --notes "Test build: GLB import, 3D viewer, model report. Auto-rigging and export are not done yet. Uninstall the older build before installing."
+            --notes "Test build: GLB import, viewer, skeleton fitting, skin weights, rigged GLB export. Uninstall the older build before installing."

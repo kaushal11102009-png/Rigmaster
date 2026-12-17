@@ -1,154 +1,48 @@
 package com.rigmaster.app.ui.screens.splash
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
 import com.rigmaster.app.R
-import com.rigmaster.app.ui.theme.*
+import com.rigmaster.app.ui.components.*
 
 @Composable
-fun SplashScreen(
-    onGetStarted: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFFE8F4FD),
-                        Color(0xFFF5F9FC),
-                        Color.White
-                    )
-                )
-            )
-    ) {
+fun SplashScreen(onGetStarted: () -> Unit) {
+    Page {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(40.dp))
-
-            // Robot illustration placeholder area
-            Box(
-                modifier = Modifier
-                    .size(220.dp)
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(
-                                Color(0xFFBBDEFB),
-                                Color.Transparent
-                            )
-                        ),
-                        shape = RoundedCornerShape(20.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    painterResource(R.drawable.logo),
-                    contentDescription = "Rig Master",
-                    modifier = Modifier.size(180.dp)
-                )
+            Image(
+                painterResource(R.drawable.splash_hero), "Rig Master",
+                Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth
+            )
+            Text("3D Auto-Rigging", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text("Rig your characters on your phone.", color = Muted, fontSize = 15.sp)
+            Spacer(Modifier.height(20.dp))
+            GradientButton("Get Started", Modifier.padding(horizontal = 24.dp), onClick = onGetStarted)
+            Spacer(Modifier.height(20.dp))
+            Row(Modifier.padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("Auto-Rig" to "One-tap fitting", "Pose Ready" to "Skin weights", "Export" to "Rigged GLB")
+                    .forEach { (title, sub) ->
+                        Panel(Modifier.weight(1f)) {
+                            Text(title, Modifier.fillMaxWidth(), Navy, 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                            Text(sub, Modifier.fillMaxWidth(), Muted, 11.sp, textAlign = TextAlign.Center)
+                        }
+                    }
             }
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "RIG MASTER",
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0D47A1),
-                    letterSpacing = 1.sp
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "3D Auto-Rigging",
-                    fontSize = 16.sp,
-                    color = Color(0xFF546E7A),
-                    textAlign = TextAlign.Center
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Rig any character in seconds.",
-                    fontSize = 14.sp,
-                    color = Color(0xFF78909C)
-                )
-            }
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Button(
-                    onClick = onGetStarted,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                    shape = RoundedCornerShape(28.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = PrimaryBlue
-                    )
-                ) {
-                    Text(
-                        text = "Get Started",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = "→", fontSize = 20.sp)
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Feature chips
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    FeatureChip("Auto-Rig", "One-click rigging")
-                    FeatureChip("Pose Ready", "Natural motion")
-                    FeatureChip("Export Anywhere", "FBX • OBJ • GLTF")
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                Text(
-                    text = "Early test build • Made for Creators",
-                    fontSize = 12.sp,
-                    color = Color(0xFF90A4AE)
-                )
-            }
+            Spacer(Modifier.height(20.dp))
         }
-    }
-}
-
-@Composable
-private fun FeatureChip(title: String, subtitle: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = title,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = Color(0xFF1565C0)
-        )
-        Text(
-            text = subtitle,
-            fontSize = 11.sp,
-            color = Color(0xFF78909C)
-        )
     }
 }

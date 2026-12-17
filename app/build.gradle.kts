@@ -63,6 +63,8 @@ dependencies {
     implementation(libs.gltfio.android)
     implementation(libs.filament.utils)
 
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
 }

@@ -7,7 +7,7 @@ adb push /tmp/test.glb /data/local/tmp/test.glb
 adb shell run-as com.rigmaster.app mkdir -p files
 adb shell run-as com.rigmaster.app cp /data/local/tmp/test.glb files/test.glb
 adb logcat -c
-adb shell am start -W -n com.rigmaster.app/.MainActivity --es testModel test.glb
+adb shell am start -n com.rigmaster.app/.MainActivity --es testModel test.glb
 sleep 25
 mkdir -p smoke && adb exec-out screencap -p > smoke/viewer.png
 adb logcat -d > smoke/logcat.txt
