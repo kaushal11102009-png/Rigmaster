@@ -8,11 +8,13 @@ Pure mathematical approach • No cloud dependency • Smooth performance
 
 ---
 
-## Current status
+## Current status (test build)
 
-Works in this build: GLB import, 3D viewer (rotate / zoom / pan, six views), model report read from the file.
+Works: GLB import, textured 3D viewer (rotate / zoom / pan, six views), model report, skeleton fitting, joint adjustment, skin weights, rigged GLB export. The original file is not changed.
 
-Not done yet: skeleton fitting on the mesh, skin weights, export, other formats, the full mockup design.
+Tested only with a simple box-shaped humanoid on an Android emulator; the exported GLB passes the Khronos glTF validator. Fitting is heuristic: check joints before exporting.
+
+Not done yet: GLTF / FBX / OBJ / STL / DAE import, GLTF / FBX export, Draco or quantized GLB, re-rigging already rigged models, wireframe and skeleton toggles.
 
 ## Download
 

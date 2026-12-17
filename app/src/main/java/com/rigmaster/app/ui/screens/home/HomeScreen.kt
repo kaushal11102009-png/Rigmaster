@@ -104,7 +104,7 @@ fun HomeScreen(onModelLoaded: () -> Unit) {
                     Text("Upload your 3D Model", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Text("Browse from your device\nto import and rig", color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(14.dp))
-                    GradientButton("Import 3D Model", enabled = !busy, onClick = browse)
+                    GradientButton("Import Model", enabled = !busy, onClick = browse)
                     Spacer(Modifier.height(8.dp))
                     Text("GLB up to 100 MB • Processed on your phone", color = Muted, fontSize = 11.sp)
                 }

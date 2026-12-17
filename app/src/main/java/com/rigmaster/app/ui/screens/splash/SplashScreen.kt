@@ -34,7 +34,7 @@ fun SplashScreen(onGetStarted: () -> Unit) {
             GradientButton("Get Started", Modifier.padding(horizontal = 24.dp), onClick = onGetStarted)
             Spacer(Modifier.height(20.dp))
             Row(Modifier.padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf("Auto-Rig" to "One-tap fitting", "Pose Ready" to "Skin weights", "Export" to "Rigged GLB")
+                listOf("Auto-Rig" to "One-tap fitting", "Skinning" to "Skin weights", "Export" to "Rigged GLB")
                     .forEach { (title, sub) ->
                         Panel(Modifier.weight(1f)) {
                             Text(title, Modifier.fillMaxWidth(), Navy, 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
