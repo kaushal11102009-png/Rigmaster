@@ -14,9 +14,9 @@ import com.rigmaster.app.ui.screens.splash.SplashScreen
 import com.rigmaster.app.ui.screens.viewer.ViewerScreen
 
 @Composable
-fun RigMasterNavGraph(startAtViewer: Boolean = false) {
+fun RigMasterNavGraph(start: String = "splash") {
     val nav = rememberNavController()
-    NavHost(navController = nav, startDestination = if (startAtViewer) "viewer" else "splash") {
+    NavHost(navController = nav, startDestination = start) {
         composable("splash") {
             SplashScreen(onGetStarted = { nav.navigate("home") { popUpTo("splash") { inclusive = true } } })
         }

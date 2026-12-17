@@ -37,7 +37,7 @@ fun ViewerScreen(onBack: () -> Unit, onContinue: () -> Unit) {
         Column(Modifier.weight(1f).padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(model.name, color = Navy, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1)
             Text("${model.bones} Bones  •  ${model.vertices} Verts  •  ${model.triangles} Faces", color = Muted, fontSize = 12.sp)
-            ModelView(model.bytes, view.second, view.third, Modifier.fillMaxWidth().weight(1f))
+            ModelView(model.geometry, model.drawMeshes, view.second, view.third, Modifier.fillMaxWidth().weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 views.forEach { (name, _, _) ->
                     val on = selected == name
@@ -51,7 +51,7 @@ fun ViewerScreen(onBack: () -> Unit, onContinue: () -> Unit) {
                     )
                 }
             }
-            model.size?.let {
+            model.size.let {
                 Panel(Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                         listOf("Width" to it[0], "Height" to it[1], "Depth" to it[2]).forEach { (label, v) ->

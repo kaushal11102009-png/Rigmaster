@@ -14,7 +14,6 @@ android {
         targetSdk = 35
         versionCode = (System.getenv("BUILD_NUMBER") ?: "1").toInt()
         versionName = "0.1." + (System.getenv("BUILD_NUMBER") ?: "0")
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -59,9 +58,6 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.icons)
-    implementation(libs.filament.android)
-    implementation(libs.gltfio.android)
-    implementation(libs.filament.utils)
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

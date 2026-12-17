@@ -1,6 +1,5 @@
 #!/bin/bash
-# Installs the APK on the emulator, opens a test model and prints any crash.
-set -x
+# Installs the APK on the emulator, opens the main screens with a test model and reports crashes.
 python3 tools/make_test_glb.py /tmp/test.glb
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb push /tmp/test.glb /data/local/tmp/test.glb
@@ -9,11 +8,27 @@ adb shell run-as com.rigmaster.app cp /data/local/tmp/test.glb files/test.glb
 adb logcat -c
 mkdir -p smoke
 adb logcat > smoke/logcat.txt &
-adb shell am start -n com.rigmaster.app/.MainActivity --es testModel test.glb
-sleep 30
-ALIVE=$(timeout 20 adb shell pidof com.rigmaster.app)
-grep -E -A35 "FATAL EXCEPTION|Fatal signal|Abort message|beginning of crash" smoke/logcat.txt | head -120
-grep -E "Filament|gltfio|com.rigmaster|DEBUG   :" smoke/logcat.txt | head -60
-timeout 30 adb exec-out screencap -p > smoke/viewer.png
-if [ -z "$ALIVE" ]; then echo "APP CRASHED OR DEVICE DIED"; exit 1; fi
-echo "APP ALIVE"
+failed=0
+for screen in splash home viewer type analysis; do
+  adb shell am force-stop com.rigmaster.app
+  adb shell am start -n com.rigmaster.app/.MainActivity --es testModel test.glb --es testScreen $screen
+  sleep 20
+  if [ -z "$(timeout 20 adb shell pidof com.rigmaster.app)" ]; then echo "CRASHED ON $screen"; failed=1; else echo "OK $screen"; fi
+  timeout 30 adb exec-out screencap -p > smoke/$screen.png
+done
+grep -E -A35 "FATAL EXCEPTION|Fatal signal|Abort message|3D view failed" smoke/logcat.txt | head -150
+# Small copies of the screenshots go into the log so they can be checked.
+pip install -q pillow
+python3 - <<'PY'
+import base64, io, glob
+from PIL import Image
+shots = [Image.open(f"smoke/{n}.png").convert("RGB") for n in ["splash", "home", "viewer", "type", "analysis"]]
+w, h = 300, 300 * shots[0].height // shots[0].width
+sheet = Image.new("RGB", (w * 5 + 40, h), "black")
+for i, s in enumerate(shots):
+    sheet.paste(s.resize((w, h)), (i * (w + 10), 0))
+out = io.BytesIO()
+sheet.save(out, "JPEG", quality=70)
+print("SHEET:" + base64.b64encode(out.getvalue()).decode())
+PY
+exit $failed

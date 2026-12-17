@@ -34,7 +34,7 @@ class Geometry(val json: JSONObject, val bin: ByteArray, val parts: List<Part>) 
  */
 object RigEngine {
 
-    fun read(glb: ByteArray): Geometry {
+    fun read(glb: ByteArray, allowRig: Boolean = false): Geometry {
         val b = ByteBuffer.wrap(glb).order(ByteOrder.LITTLE_ENDIAN)
         val jsonLength = b.getInt(12)
         val json = JSONObject(String(glb, 20, jsonLength, Charsets.UTF_8))
@@ -43,7 +43,7 @@ object RigEngine {
         val bin = glb.copyOfRange(binStart, binStart + b.getInt(20 + jsonLength))
         val required = json.optJSONArray("extensionsRequired")?.toString() ?: ""
         require(listOf("draco", "meshopt", "quantization").none { it in required }) { "Compressed models (Draco / meshopt / quantized) cannot be rigged yet." }
-        require((json.optJSONArray("skins")?.length() ?: 0) == 0) {
+        require(allowRig || (json.optJSONArray("skins")?.length() ?: 0) == 0) {
             "This model already has a rig. It has been left unchanged."
         }
 
@@ -72,9 +72,11 @@ object RigEngine {
             if (node.has("mesh")) {
                 val mesh = node.getInt("mesh")
                 val prims = meshes.getJSONObject(mesh).getJSONArray("primitives")
+                // A skinned mesh ignores its node transform (glTF rule).
+                val matrix = if (node.has("skin")) identity() else world
                 parts.add(Part(index, mesh, List(prims.length()) { i ->
                     val p = positions(prims.getJSONObject(i).getJSONObject("attributes").getInt("POSITION"))
-                    transform(world, p)
+                    transform(matrix, p)
                 }))
             }
             val children = node.optJSONArray("children") ?: return
