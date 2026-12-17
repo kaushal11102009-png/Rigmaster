@@ -8,33 +8,46 @@ Pure mathematical approach • No cloud dependency • Smooth performance
 
 ---
 
-## Features
+## Current Progress (Stage 1 + UI complete)
 
-- **File Import**: GLB, GLTF, OBJ, STL, FBX, DAE
-- **High-quality 3D Viewer**: Rotate, Pan, Zoom, Wireframe, Skeleton toggle, Camera presets
-- **Model Type Selection**: Human, Animal, Quadruped, Bird, Fish, Insect, Robot, Custom
-- **Deep Model Analysis**: Meshes, topology, materials, existing bones, proportions
-- **Automatic Skeleton Generation** based on model type
-- **Automatic Bone Fitting** to the actual model geometry
-- **Manual Adjustment** tools for fine-tuning
-- **Existing Rig Detection** & preservation
-- **Export**: Rigged GLB / GLTF
-- **No Lag** — optimized for phones
+### Done
+- Full project structure (Gradle, Compose, Navigation)
+- Splash Screen
+- Home Screen (Import card, formats, recent models, bottom nav)
+- Model Type Selection Screen (Human / Animal / Quadruped / Bird / Fish / Insect / Robot / Other + custom)
+- 3D Viewer Screen (controls, camera presets, wireframe/mesh/skeleton toggles, model info)
+- Deep Analysis & Processing Screen (progress, report cards, skeleton detection)
+- Export Successful Screen (format selection, file info, download)
+- Core data models (`ImportedModel`, `Bone`, `Skeleton`, `AnalysisReport`)
+- **Mathematical Skeleton Generator** (Human, Quadruped, Bird, Fish, Insect) — no AI
+
+### Next
+- Real file picker + model loading
+- Actual 3D renderer (Filament / glTF)
+- Bone fitting to real mesh bounding box / proportions
+- Skin weight generation
+- GLB export
+- Launcher icons
+
+---
+
+## How to open
+
+1. Clone the repo
+2. Open in **Android Studio** (latest)
+3. Sync Gradle
+4. Run on device / emulator (minSdk 26)
+
+Note: Launcher icons are still missing — Android Studio will show a default icon warning until we add them.
 
 ---
 
 ## Tech Stack
 
 - Kotlin + Jetpack Compose
-- Android NDK
-- Filament / efficient 3D rendering
-- Mathematical auto-rigging engine
-
----
-
-## Project Status
-
-**Stage 1** in progress — Project setup + File picker + 3D Viewer
+- Material 3
+- Navigation Compose
+- Mathematical auto-rigging engine (no ML)
 
 ---
 
