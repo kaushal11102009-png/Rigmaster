@@ -62,11 +62,11 @@ fun RigFittingScreen(onBack: () -> Unit, onDone: () -> Unit) {
                 FilterChip(side, { side = true }, { Text("Side") })
                 FilterChip(mirror, { mirror = !mirror }, { Text("Mirror") })
                 TextButton(onClick = {
-                    joints = RigEngine.fit(geometry, RigSession.type)
+                    joints = RigSession.fitted
                     RigSession.joints = joints
                 }) { Text("Reset") }
             }
-            GradientButton("Apply Rig", onClick = onDone)
+            GradientButton(if (joints.any { it.face }) "Next: Face Rig" else "Apply Rig", onClick = onDone)
             Spacer(Modifier.height(10.dp))
         }
     }

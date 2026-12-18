@@ -62,8 +62,14 @@ object DrawMeshes {
         fun image(material: JSONObject?): ByteArray? {
             val info = material?.optJSONObject("pbrMetallicRoughness")?.optJSONObject("baseColorTexture") ?: return null
             val texture = json.getJSONArray("textures").getJSONObject(info.getInt("index"))
-            if (!texture.has("source")) return null
-            val source = json.getJSONArray("images").getJSONObject(texture.getInt("source"))
+            // WebP textures are stored by an extension instead of the normal "source".
+            val index = when {
+                texture.has("source") -> texture.getInt("source")
+                texture.optJSONObject("extensions")?.optJSONObject("EXT_texture_webp")?.has("source") == true ->
+                    texture.getJSONObject("extensions").getJSONObject("EXT_texture_webp").getInt("source")
+                else -> return null
+            }
+            val source = json.getJSONArray("images").getJSONObject(index)
             if (!source.has("bufferView")) return null
             val v = views.getJSONObject(source.getInt("bufferView"))
             val start = v.optInt("byteOffset")

@@ -63,6 +63,7 @@ fun SkeletonCanvas(
         var best = -1
         var distance = Float.MAX_VALUE
         latest.forEachIndexed { i, j ->
+            if (j.face) return@forEachIndexed
             val d = (screen(if (side) j.z else j.x, j.y, width, height) - at).getDistance()
             if (d < distance) { best = i; distance = d }
         }
@@ -97,9 +98,10 @@ fun SkeletonCanvas(
         )
         val at = joints.map { screen(if (side) it.z else it.x, it.y, size.width, size.height) }
         joints.forEachIndexed { i, j ->
-            if (j.parent > 0) drawLine(Color(0xFF35D6FF), at[j.parent], at[i], strokeWidth = 3.dp.toPx())
+            if (j.parent > 0 && !j.face) drawLine(Color(0xFF35D6FF), at[j.parent], at[i], strokeWidth = 3.dp.toPx())
         }
         at.forEachIndexed { i, p ->
+            if (joints[i].face) return@forEachIndexed
             drawCircle(if (i == selected) Color(0xFFFFC107) else Color.White, if (i == selected) 8.dp.toPx() else 4.5.dp.toPx(), p)
         }
     }

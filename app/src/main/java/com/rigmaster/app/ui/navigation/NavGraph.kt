@@ -10,6 +10,7 @@ import com.rigmaster.app.ui.screens.export.ExportScreen
 import com.rigmaster.app.ui.screens.home.HomeScreen
 import com.rigmaster.app.ui.screens.modeltype.ModelTypeScreen
 import com.rigmaster.app.ui.screens.rig.RigFittingScreen
+import com.rigmaster.app.ui.screens.face.FaceRigScreen
 import com.rigmaster.app.ui.screens.splash.SplashScreen
 import com.rigmaster.app.ui.screens.viewer.ViewerScreen
 
@@ -37,7 +38,12 @@ fun RigMasterNavGraph(start: String = "splash") {
             AnalysisScreen(onBack = { nav.popBackStack() }, onProcess = { nav.navigate("fitting") })
         }
         composable("fitting") {
-            RigFittingScreen(onBack = { nav.popBackStack() }, onDone = { nav.navigate("export") })
+            RigFittingScreen(onBack = { nav.popBackStack() }, onDone = {
+                nav.navigate(if (RigSession.joints.any { it.face }) "face" else "export")
+            })
+        }
+        composable("face") {
+            FaceRigScreen(onBack = { nav.popBackStack() }, onDone = { nav.navigate("export") })
         }
         composable("export") {
             ExportScreen(

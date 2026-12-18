@@ -11,12 +11,62 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-data class Joint(val name: String, val parent: Int, val x: Float, val y: Float, val z: Float)
+/** A bone. Face bones have face = true and an influence radius; they are driven by the face rig. */
+data class Joint(
+    val name: String, val parent: Int, val x: Float, val y: Float, val z: Float,
+    val face: Boolean = false, val radius: Float = 0f
+)
 
 /** World-space geometry of one mesh instance in the file. */
 class Part(val node: Int, val mesh: Int, val primitives: List<FloatArray>)
 
 class Geometry(val json: JSONObject, val bin: ByteArray, val parts: List<Part>) {
+    /** Colour (ARGB) of every vertex, in the order of parts and primitives, when known. */
+    var vertexColors: List<IntArray>? = null
+
+    val positionList: List<FloatArray> get() = parts.flatMap { it.primitives }
+
+    /** Triangle corner indices of every primitive, in the same order. */
+    val triangles: List<IntArray> by lazy {
+        val accessors = json.getJSONArray("accessors")
+        val views = json.getJSONArray("bufferViews")
+        val data = ByteBuffer.wrap(bin).order(ByteOrder.LITTLE_ENDIAN)
+        parts.flatMap { part ->
+            val prims = json.getJSONArray("meshes").getJSONObject(part.mesh).getJSONArray("primitives")
+            part.primitives.indices.map { p ->
+                val prim = prims.getJSONObject(p)
+                val vertices = part.primitives[p].size / 3
+                if (prim.optInt("mode", 4) != 4) IntArray(0)
+                else if (!prim.has("indices")) IntArray(vertices / 3 * 3) { it }
+                else {
+                    val a = accessors.getJSONObject(prim.getInt("indices"))
+                    val v = views.getJSONObject(a.getInt("bufferView"))
+                    val start = v.optInt("byteOffset") + a.optInt("byteOffset")
+                    val type = a.getInt("componentType")
+                    val size = if (type == 5121) 1 else if (type == 5123) 2 else 4
+                    IntArray(a.getInt("count") / 3 * 3) {
+                        val at = start + it * size
+                        when (type) {
+                            5121 -> data.get(at).toInt() and 255
+                            5123 -> data.getShort(at).toInt() and 65535
+                            else -> data.getInt(at)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val surface: Surface by lazy { Surface(positionList, triangles) }
+
+    /** Colour of every surface point (first vertex that maps to it). */
+    fun pointColors(): IntArray? {
+        val colors = vertexColors ?: return null
+        val out = IntArray(surface.count)
+        for ((k, map) in surface.pointOf.withIndex()) for (v in map.indices) out[map[v]] = colors[k][v]
+        return out
+    }
+
     val lo = FloatArray(3) { Float.MAX_VALUE }
     val hi = FloatArray(3) { -Float.MAX_VALUE }
 
@@ -91,8 +141,34 @@ object RigEngine {
 
     // ---------------- skeleton fitting ----------------
 
-    fun fit(g: Geometry, type: ModelType): List<Joint> =
-        if (type == ModelType.HUMAN || type == ModelType.ROBOT) fitHumanoid(g) else fitTemplate(g, type)
+    /** Warnings from the last fit, shown to the user. */
+    var warnings: List<String> = emptyList()
+        private set
+
+    fun fit(g: Geometry, type: ModelType): List<Joint> {
+        warnings = emptyList()
+        if (type != ModelType.HUMAN && type != ModelType.ROBOT) return fitTemplate(g, type)
+        return try {
+            fitMeasured(g)
+        } catch (e: Exception) {
+            warnings = listOf("The shape could not be measured, so a simple fit was used: check every joint.")
+            fitHumanoid(g)
+        }
+    }
+
+    private fun fitMeasured(g: Geometry): List<Joint> {
+        val voxels = Voxels(g.positionList, g.triangles, g.lo, g.hi)
+        val body = HumanFit(g.positionList, g.triangles, g.surface, voxels, g.lo, g.hi)
+        val joints = ArrayList(body.fit())
+        val notes = ArrayList(body.warnings)
+        val head = joints.indexOfFirst { it.name == "Head" }
+        val top = g.hi[1]
+        val face = FaceFit(g.surface, g.pointColors(), body.chin, top, body.centreX)
+        face.fit(joints, head)
+        notes.addAll(face.warnings)
+        warnings = notes
+        return joints
+    }
 
     private fun fitHumanoid(g: Geometry): List<Joint> {
         val pts = g.parts.flatMap { it.primitives }
@@ -257,6 +333,31 @@ object RigEngine {
         return ids to values
     }
 
+    private var cached: Triple<Geometry, Pair<List<Joint>, Map<String, Int>>, Pair<ShortArray, FloatArray>>? = null
+
+    /** Weights for one primitive: surface based when the model was measured, distance based otherwise. */
+    private fun vertexWeights(
+        g: Geometry, part: Part, primitive: Int, positions: FloatArray, joints: List<Joint>, skin: Any
+    ): Pair<ShortArray, FloatArray> {
+        if (joints.none { it.name == "Hips" } || joints.size < 20) return weights(positions, joints)
+        var c = cached
+        val key = joints.toList() to FaceSettings.values.toMap()
+        if (c == null || c.first !== g || c.second != key) {
+            c = Triple(g, key, Skinning.compute(g.surface, joints, g.hi[1] - g.lo[1]))
+            cached = c
+        }
+        val index = g.parts.take(g.parts.indexOf(part)).sumOf { it.primitives.size } + primitive
+        val map = g.surface.pointOf[index]
+        val (pid, pw) = c.third
+        val ids = ShortArray(map.size * 4)
+        val values = FloatArray(map.size * 4)
+        for (v in map.indices) for (k in 0..3) {
+            ids[v * 4 + k] = pid[map[v] * 4 + k]
+            values[v * 4 + k] = pw[map[v] * 4 + k]
+        }
+        return ids to values
+    }
+
     // ---------------- export ----------------
 
     /** Returns a new GLB. The input bytes are never modified. */
@@ -357,7 +458,7 @@ object RigEngine {
                     attr.put(key, accessor(out.array(), 5126, count, if (size == 3) "VEC3" else "VEC4"))
                 }
 
-                val (ids, values) = weights(positions, joints)
+                val (ids, values) = vertexWeights(g, part, p, positions, joints, skin)
                 val idBytes = buffer(ids.size * 2)
                 ids.forEach { idBytes.putShort(it) }
                 val weightBytes = buffer(values.size * 4)

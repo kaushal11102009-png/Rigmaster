@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rigmaster.app.core.importer.ModelStore
 import com.rigmaster.app.core.rigging.RigEngine
+import com.rigmaster.app.core.importer.TextureColors
 import com.rigmaster.app.core.rigging.RigSession
 import com.rigmaster.app.ui.components.*
 import com.rigmaster.app.ui.screens.rig.SkeletonCanvas
@@ -31,9 +32,11 @@ fun AnalysisScreen(onBack: () -> Unit, onProcess: () -> Unit) {
         try {
             val geometry = withContext(Dispatchers.Default) { RigEngine.read(model.bytes) }
             stage = "Fitting skeleton…"
+            withContext(Dispatchers.Default) { geometry.vertexColors = TextureColors.sample(geometry) }
             val joints = withContext(Dispatchers.Default) { RigEngine.fit(geometry, RigSession.type) }
             RigSession.geometry = geometry
             RigSession.joints = joints
+            RigSession.fitted = joints
             done = true
         } catch (e: Exception) {
             error = e.message ?: "This model could not be analysed."

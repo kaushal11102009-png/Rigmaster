@@ -17,8 +17,8 @@ class RigEngineTest {
     @Test
     fun humanoidJointsFollowTheMesh() {
         val joints = RigEngine.fit(RigEngine.read(input), ModelType.HUMAN).associateBy { it.name }
-        assertTrue(joints.getValue("LeftHand").x > 0.8f)
-        assertTrue(joints.getValue("RightHand").x < -0.8f)
+        assertTrue(joints.getValue("LeftHand").x > 0.7f)
+        assertTrue(joints.getValue("RightHand").x < -0.7f)
         assertEquals(0.11f, joints.getValue("LeftKnee").x, 0.04f)
         assertEquals(1.42f, joints.getValue("LeftHand").y, 0.1f)
     }

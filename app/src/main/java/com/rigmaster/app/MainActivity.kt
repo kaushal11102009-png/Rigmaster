@@ -27,10 +27,11 @@ class MainActivity : ComponentActivity() {
         val testScreen = intent.getStringExtra("testScreen")
         if (testModel != null) ModelStore.load(this, Uri.fromFile(File(filesDir, File(testModel).name)))
         val crash = CrashReport.take(this)
-        if (testScreen == "fitting" || testScreen == "export") {
+        if (testScreen == "fitting" || testScreen == "export" || testScreen == "face") {
             val geometry = RigEngine.read(ModelStore.current!!.bytes)
             RigSession.geometry = geometry
             RigSession.joints = RigEngine.fit(geometry, RigSession.type)
+            RigSession.fitted = RigSession.joints
         }
         setContent {
             RigMasterTheme {
