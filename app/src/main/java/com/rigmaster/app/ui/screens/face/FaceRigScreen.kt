@@ -221,6 +221,9 @@ fun FaceRigScreen(onBack: () -> Unit, onDone: () -> Unit) {
                                 val sideSign = if (c.x < size.width / 2) -1f else 1f
                                 val x = (c.x + sideSign * 46.dp.toPx() - layout.size.width / 2).coerceIn(4f, size.width - layout.size.width - pad * 2 - 4f)
                                 val y = (c.y - 30.dp.toPx()).coerceIn(4f, size.height - layout.size.height - pad - 4f)
+                                drawLine(
+                                    Color(0x994A78D8), c, Offset(x + layout.size.width / 2 + pad, y + layout.size.height + pad), 1.5.dp.toPx()
+                                )
                                 drawRoundRect(
                                     Color(0xCC4A78D8), Offset(x, y), Size(layout.size.width + pad * 2, layout.size.height + pad),
                                     androidx.compose.ui.geometry.CornerRadius(8.dp.toPx())

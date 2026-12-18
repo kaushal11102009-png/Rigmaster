@@ -101,7 +101,7 @@ class FacePreview(g: Geometry, joints: List<Joint>) {
         val a = Math.toRadians(degrees.toDouble())
         val s = sin(a).toFloat()
         val c = cos(a).toFloat()
-        val scale = min(width / (headHeight * 0.95f), height / (headHeight * 1.05f)) * zoom
+        val scale = min(width / (headHeight * 1.2f), height / (headHeight * 1.3f)) * zoom
         val d = FloatArray(3)
         for (layer in layers) {
             val n = layer.triangles
