@@ -46,7 +46,7 @@ private fun remember(context: Context, name: String, uri: Uri) {
 }
 
 @Composable
-fun HomeScreen(onModelLoaded: () -> Unit) {
+fun HomeScreen(onModelLoaded: () -> Unit, onOpenLibrary: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -108,6 +108,10 @@ fun HomeScreen(onModelLoaded: () -> Unit) {
                     Spacer(Modifier.height(8.dp))
                     Text("GLB up to 100 MB • Processed on your phone", color = Muted, fontSize = 11.sp)
                 }
+            }
+            Panel(Modifier.fillMaxWidth().clickable(onClick = onOpenLibrary)) {
+                Text("Model Library", color = Navy, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("Search free CC0 models from Grab3D and rig them", color = Muted, fontSize = 12.sp)
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             error?.let { Text(it, color = Color(0xFFC62828)) }
