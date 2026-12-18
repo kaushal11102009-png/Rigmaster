@@ -134,6 +134,8 @@ object Skinning {
             }
         }
 
+        headOwnsHeadSkin(surface, joints, height, cand, candW)
+
         // Face bones: smooth local influence on top of the body weights.
         val face = joints.indices.filter { joints[it].face }
         if (face.isNotEmpty()) applyFace(surface, joints, face, cand, candW)
@@ -152,6 +154,52 @@ object Skinning {
             if (sum <= 0f) { values[i * 4] = 1f }
         }
         return ids to values
+    }
+
+    /**
+     * The Head bone is a line inside the skull, so on the face the neck and chest bones look just as
+     * close and would pull the face down. Everything that belongs to the neck/torso chain and lies
+     * above the top of the neck is given to the Head, fading in over a short band so the neck still bends.
+     */
+    private fun headOwnsHeadSkin(surface: Surface, joints: List<Joint>, height: Float, cand: IntArray, candW: FloatArray) {
+        val head = joints.indexOfFirst { it.name == "Head" }
+        if (head < 0) return
+        val chain = HashSet<Int>()
+        for ((i, j) in joints.withIndex()) {
+            if (j.name in setOf("Head", "HeadTop", "Neck", "Chest", "Spine", "Spine1", "Spine2", "UpperChest",
+                    "LeftShoulder", "RightShoulder", "LeftUpperArm", "RightUpperArm")) chain.add(i)
+        }
+        val headX = joints[head].x
+        val halfWidth = height * 0.16f
+        val topOfNeck = joints[head].y
+        val from = topOfNeck - height * 0.02f
+        val to = topOfNeck + height * 0.03f
+        for (i in 0 until surface.count) {
+            val t = smooth(from, to, surface.y(i))
+            if (t <= 0f || kotlin.math.abs(surface.x(i) - headX) > halfWidth) continue
+            val o = i * 8
+            // Only skin whose strongest bone is in the neck/torso chain (not a raised hand, say).
+            if (cand[o] < 0 || cand[o] !in chain) continue
+            var moved = 0f
+            for (k in 0 until 8) {
+                val j = cand[o + k]
+                if (j < 0 || j !in chain) continue
+                moved += candW[o + k] * t
+                candW[o + k] *= (1 - t)
+            }
+            if (moved <= 0f) continue
+            // Merge with the head entry when it is already there, so a joint never appears twice.
+            var total = moved
+            var at = -1
+            for (k in 0 until 8) if (cand[o + k] == head) at = k
+            if (at >= 0) {
+                total += candW[o + at]
+                for (k in at until 7) { cand[o + k] = cand[o + k + 1]; candW[o + k] = candW[o + k + 1] }
+                cand[o + 7] = -1
+                candW[o + 7] = 0f
+            }
+            insert(cand, candW, i, head, total)
+        }
     }
 
     /** Quick face-only weights (everything else counts as the head) for the live preview. */
@@ -210,8 +258,10 @@ object Skinning {
                 if (b.name == "Jaw") {
                     if (tip < 0 || lip < 0) continue
                     val s = FaceSettings.scale("Jaw")
-                    val line = joints[lip].y + h * 0.03f * s
-                    w = smooth(line, line - h * 0.05f, y) * smooth(joints[tip].y - h * 0.03f, joints[tip].y + h * 0.015f, y) *
+                    // Zero at the upper lip, full below the mouth line, so the lips are not sheared.
+                    val lower = joints.firstOrNull { it.name == "LowerLip" }?.y ?: (joints[lip].y - h * 0.03f)
+                    val mouth = (joints[lip].y + lower) / 2
+                    w = smooth(joints[lip].y + h * 0.01f * s, mouth - h * 0.05f, y) * smooth(joints[tip].y - h * 0.03f, joints[tip].y + h * 0.015f, y) *
                         smooth(b.z - h * 0.02f, b.z + h * 0.1f, z)
                 } else if (b.radius > 0f) {
                     val r = b.radius * FaceSettings.scale(FaceSettings.groupOf(b.name))

@@ -87,8 +87,12 @@ class FaceFit(
         fun surfaceBone(name: String, parent: Int, x: Float, y: Float, radius: Float, inset: Float = 0.012f) =
             add(name, parent, x, y, front(x, y) - h * inset, radius)
 
-        val mouthY = chin + h * 0.25f
-        val hinge = add("Jaw", head, cx, mouthY + h * 0.14f, zc - w * 0.02f, h * 0.3f)
+        // Mouth, nose and jaw are placed from the measured chin-to-eye distance, because the top of the
+        // head (hair) makes the whole head height unreliable.
+        val e0 = max(eyeY - chin, h * 0.2f)
+        val mouthY = chin + e0 * 0.36f
+        val noseY = chin + e0 * 0.58f
+        val hinge = add("Jaw", head, cx, chin + e0 * 0.62f, zc - w * 0.02f, h * 0.3f)
         add("JawTip", hinge, cx, chin + h * 0.03f, front(cx, chin + h * 0.06f) - h * 0.02f, 0f)
         for ((name, s) in listOf("L" to 1f, "R" to -1f)) {
             val e = eye[s]!!
@@ -99,8 +103,8 @@ class FaceFit(
             surfaceBone("BrowInner_$name", head, cx + s * (ex - eyeSize), browY, h * 0.065f)
             surfaceBone("BrowMid_$name", head, cx + s * ex, browY + h * 0.01f, h * 0.065f)
             surfaceBone("BrowOuter_$name", head, cx + s * (ex + eyeSize), browY, h * 0.065f)
-            surfaceBone("Cheek_$name", head, cx + s * ex * 1.25f, mouthY + h * 0.14f, h * 0.12f, 0.0f)
-            surfaceBone("NoseWing_$name", head, cx + s * w * 0.045f, eyeY - h * 0.17f, h * 0.05f)
+            surfaceBone("Cheek_$name", head, cx + s * ex * 1.25f, chin + e0 * 0.55f, h * 0.12f, 0.0f)
+            surfaceBone("NoseWing_$name", head, cx + s * w * 0.045f, noseY - e0 * 0.03f, h * 0.05f)
             surfaceBone("MouthCorner_$name", jointIndex(joints, "Jaw"), cx + s * w * 0.13f, mouthY, h * 0.06f)
             // Ears: the sides of the head at eye height.
             var ear = cx + s * w / 2
@@ -111,9 +115,9 @@ class FaceFit(
             }
             add("Ear_$name", head, ear - s * w * 0.03f, eyeY - h * 0.06f, zc, h * 0.12f)
         }
-        surfaceBone("Nose", head, cx, eyeY - h * 0.15f, h * 0.06f, 0.0f)
-        surfaceBone("UpperLip", head, cx, mouthY + h * 0.018f, h * 0.05f)
-        add("LowerLip", jointIndex(joints, "Jaw"), cx, mouthY - h * 0.02f, front(cx, mouthY - h * 0.02f) - h * 0.012f, h * 0.05f)
+        surfaceBone("Nose", head, cx, noseY, h * 0.06f, 0.0f)
+        surfaceBone("UpperLip", head, cx, mouthY + e0 * 0.04f, h * 0.05f)
+        add("LowerLip", jointIndex(joints, "Jaw"), cx, mouthY - e0 * 0.05f, front(cx, mouthY - e0 * 0.05f) - h * 0.012f, h * 0.05f)
     }
 
     private fun jointIndex(joints: List<Joint>, name: String) = joints.indexOfFirst { it.name == name }

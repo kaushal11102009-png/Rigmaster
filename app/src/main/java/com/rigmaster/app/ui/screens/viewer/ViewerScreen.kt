@@ -14,6 +14,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rigmaster.app.core.importer.ModelStore
+import com.rigmaster.app.core.rigging.RigInfo
+import com.rigmaster.app.core.rigging.RigInspector
+import com.rigmaster.app.core.rigging.RigSession
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.rigmaster.app.ui.components.*
 import java.util.Locale
 
@@ -25,6 +30,9 @@ private val views = listOf(
 @Composable
 fun ViewerScreen(onBack: () -> Unit, onContinue: () -> Unit) {
     val model = ModelStore.current
+    val info by produceState<RigInfo?>(null, model) {
+        value = model?.let { m -> withContext(Dispatchers.Default) { runCatching { RigInspector.inspect(m.bytes) }.getOrNull() } }
+    }
     var selected by remember { mutableStateOf("Front") }
     val view = views.first { it.first == selected }
 
@@ -63,7 +71,23 @@ fun ViewerScreen(onBack: () -> Unit, onContinue: () -> Unit) {
                     }
                 }
             }
-            GradientButton("Edit Rig", onClick = onContinue)
+            val rig = info
+            if (rig != null && rig.rigged) {
+                Panel(Modifier.fillMaxWidth()) {
+                    Text("This model already has a rig", color = Navy, fontWeight = FontWeight.Bold)
+                    Text(rig.summary(), color = if (rig.healthy) Muted else Color(0xFFC62828), fontSize = 12.sp)
+                    Text(
+                        "Your file is never changed. Re-rig reads the mesh again and writes a new file with a new skeleton.",
+                        color = Muted, fontSize = 11.sp
+                    )
+                }
+                GradientButton("Re-rig this model") { RigSession.reRig = true; onContinue() }
+                Text(
+                    "Keep existing rig", color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = onBack).padding(vertical = 8.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+            } else GradientButton("Edit Rig") { RigSession.reRig = false; onContinue() }
             Spacer(Modifier.height(10.dp))
         }
     }

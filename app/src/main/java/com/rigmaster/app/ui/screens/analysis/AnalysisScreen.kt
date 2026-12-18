@@ -28,9 +28,11 @@ fun AnalysisScreen(onBack: () -> Unit, onProcess: () -> Unit) {
 
     LaunchedEffect(model, RigSession.type) {
         if (model == null) return@LaunchedEffect
+        val reRig = RigSession.reRig
         RigSession.clear()
+        RigSession.reRig = reRig
         try {
-            val geometry = withContext(Dispatchers.Default) { RigEngine.read(model.bytes) }
+            val geometry = withContext(Dispatchers.Default) { RigEngine.read(model.bytes, reRig) }
             stage = "Fitting skeleton…"
             withContext(Dispatchers.Default) { geometry.vertexColors = TextureColors.sample(geometry) }
             val joints = withContext(Dispatchers.Default) { RigEngine.fit(geometry, RigSession.type) }
