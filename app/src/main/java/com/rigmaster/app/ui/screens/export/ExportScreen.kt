@@ -18,6 +18,7 @@ import com.rigmaster.app.core.importer.ModelStore
 import com.rigmaster.app.core.rigging.RigEngine
 import com.rigmaster.app.core.rigging.RigSession
 import com.rigmaster.app.ui.components.*
+import com.rigmaster.app.core.animation.BodyClips
 import com.rigmaster.app.ui.screens.face.FaceClips
 import com.rigmaster.app.ui.screens.rig.SkeletonCanvas
 import kotlinx.coroutines.Dispatchers
@@ -37,14 +38,17 @@ fun ExportScreen(onBack: () -> Unit, onNewModel: () -> Unit) {
 
     val hasFace = RigSession.joints.any { it.face }
     var withFace by remember { mutableStateOf(true) }
+    val hasBody = BodyClips.available(RigSession.joints)
+    var withBody by remember { mutableStateOf(true) }
     var clipCount by remember { mutableStateOf(0) }
 
-    LaunchedEffect(geometry, withFace) {
+    LaunchedEffect(geometry, withFace, withBody) {
         if (geometry == null) return@LaunchedEffect
         file = null
         try {
             file = withContext(Dispatchers.Default) {
-                val clips = if (withFace && hasFace) FaceClips.build(RigSession.joints, FaceClips.headHeight(geometry.hi[1], RigSession.joints)) else emptyList()
+                val clips = (if (withFace && hasFace) FaceClips.build(RigSession.joints, FaceClips.headHeight(geometry.hi[1], RigSession.joints)) else emptyList()) +
+                    (if (withBody && hasBody) BodyClips.build(RigSession.joints, geometry.hi[1] - geometry.lo[1]) else emptyList())
                 clipCount = clips.size
                 RigEngine.export(geometry, RigSession.joints, clips)
             }
@@ -90,13 +94,17 @@ fun ExportScreen(onBack: () -> Unit, onNewModel: () -> Unit) {
                 Text(name, color = Navy, fontWeight = FontWeight.Bold, maxLines = 1)
                 val size = file?.let { String.format(Locale.US, "%.1f MB", it.size / 1048576.0) } ?: "…"
                 Text(
-                    "GLB • $size • ${RigSession.joints.size} bones" + (if (clipCount > 0 && withFace) " • $clipCount animations" else "") + " • original file unchanged",
+                    "GLB • $size • ${RigSession.joints.size} bones" + (if (clipCount > 0) " • $clipCount animations" else "") + " • original file unchanged",
                     color = Muted, fontSize = 12.sp
                 )
             }
             if (hasFace) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(withFace, { withFace = it })
                 Text("Add face animations (smile, laugh, speak, blink, ...)", color = Navy, fontSize = 13.sp)
+            }
+            if (hasBody) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(withBody, { withBody = it })
+                Text("Add body animations (idle, walk, run, jump, flip, wave, cheer)", color = Navy, fontSize = 13.sp)
             }
             GradientButton("Download", enabled = file != null) { save.launch(name) }
             TextButton(onClick = onNewModel) { Text("New Model") }

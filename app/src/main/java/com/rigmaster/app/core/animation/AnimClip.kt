@@ -13,7 +13,14 @@ class AnimClip(val name: String, val fps: Float, val frames: Int, val tracks: Li
 }
 
 object Quat {
+    val identity get() = floatArrayOf(0f, 0f, 0f, 1f)
+
     fun aroundX(radians: Float): FloatArray = floatArrayOf(sin(radians / 2), 0f, 0f, cos(radians / 2))
+    fun aroundY(radians: Float): FloatArray = floatArrayOf(0f, sin(radians / 2), 0f, cos(radians / 2))
+    fun aroundZ(radians: Float): FloatArray = floatArrayOf(0f, 0f, sin(radians / 2), cos(radians / 2))
+
+    /** Turn by z, then y, then x (all around the fixed axes of the parent). */
+    fun euler(x: Float, y: Float, z: Float): FloatArray = multiply(aroundZ(z), multiply(aroundY(y), aroundX(x)))
 
     fun multiply(a: FloatArray, b: FloatArray) = floatArrayOf(
         a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],

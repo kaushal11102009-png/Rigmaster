@@ -335,20 +335,25 @@ object RigEngine {
 
     private var cached: Triple<Geometry, Pair<List<Joint>, Map<String, Int>>, Pair<ShortArray, FloatArray>>? = null
 
-    /** Weights for one primitive: surface based when the model was measured, distance based otherwise. */
-    private fun vertexWeights(
-        g: Geometry, part: Part, primitive: Int, positions: FloatArray, joints: List<Joint>, skin: Any
-    ): Pair<ShortArray, FloatArray> {
-        if (joints.none { it.name == "Hips" } || joints.size < 20) return weights(positions, joints)
+    /** Skin weights of every welded surface point (4 per point). Cached, so the preview and the export share them. */
+    fun surfaceWeights(g: Geometry, joints: List<Joint>): Pair<ShortArray, FloatArray> {
         var c = cached
         val key = joints.toList() to FaceSettings.values.toMap()
         if (c == null || c.first !== g || c.second != key) {
             c = Triple(g, key, Skinning.compute(g.surface, joints, g.hi[1] - g.lo[1]))
             cached = c
         }
+        return c.third
+    }
+
+    /** Weights for one primitive: surface based when the model was measured, distance based otherwise. */
+    private fun vertexWeights(
+        g: Geometry, part: Part, primitive: Int, positions: FloatArray, joints: List<Joint>, skin: Any
+    ): Pair<ShortArray, FloatArray> {
+        if (joints.none { it.name == "Hips" } || joints.size < 20) return weights(positions, joints)
+        val (pid, pw) = surfaceWeights(g, joints)
         val index = g.parts.take(g.parts.indexOf(part)).sumOf { it.primitives.size } + primitive
         val map = g.surface.pointOf[index]
-        val (pid, pw) = c.third
         val ids = ShortArray(map.size * 4)
         val values = FloatArray(map.size * 4)
         for (v in map.indices) for (k in 0..3) {

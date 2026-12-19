@@ -170,7 +170,9 @@ object Skinning {
                     "LeftShoulder", "RightShoulder", "LeftUpperArm", "RightUpperArm")) chain.add(i)
         }
         val headX = joints[head].x
-        val halfWidth = height * 0.16f
+        // Ears and hair stick out sideways, so the width follows the ear bones when the model has them.
+        val ears = joints.filter { it.name.startsWith("Ear") }.maxOfOrNull { kotlin.math.abs(it.x - headX) } ?: 0f
+        val halfWidth = maxOf(height * 0.16f, ears + height * 0.05f)
         val topOfNeck = joints[head].y
         val from = topOfNeck - height * 0.02f
         val to = topOfNeck + height * 0.03f

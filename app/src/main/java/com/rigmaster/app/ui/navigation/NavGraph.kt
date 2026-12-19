@@ -6,6 +6,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.rigmaster.app.core.rigging.RigSession
 import com.rigmaster.app.ui.screens.analysis.AnalysisScreen
+import com.rigmaster.app.ui.screens.animate.AnimateScreen
 import com.rigmaster.app.ui.screens.export.ExportScreen
 import com.rigmaster.app.ui.screens.home.HomeScreen
 import com.rigmaster.app.ui.screens.library.LibraryScreen
@@ -45,11 +46,14 @@ fun RigMasterNavGraph(start: String = "splash") {
         }
         composable("fitting") {
             RigFittingScreen(onBack = { nav.popBackStack() }, onDone = {
-                nav.navigate(if (RigSession.joints.any { it.face }) "face" else "export")
+                nav.navigate(if (RigSession.joints.any { it.face }) "face" else "animate")
             })
         }
         composable("face") {
-            FaceRigScreen(onBack = { nav.popBackStack() }, onDone = { nav.navigate("export") })
+            FaceRigScreen(onBack = { nav.popBackStack() }, onDone = { nav.navigate("animate") })
+        }
+        composable("animate") {
+            AnimateScreen(onBack = { nav.popBackStack() }, onDone = { nav.navigate("export") })
         }
         composable("export") {
             ExportScreen(
