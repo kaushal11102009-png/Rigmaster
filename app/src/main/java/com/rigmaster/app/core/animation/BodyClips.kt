@@ -63,7 +63,7 @@ object BodyClips {
         Def("Wave", 2.6f, true) { t, p ->
             val env = smooth(t, 0f, 0.4f) * (1 - smooth(t, 2.2f, 2.6f))
             val s = sin(TAU * 3f * t)
-            p.turn("RightUpperArm", z = -1.75f * env, x = -0.1f * env); p.turn("RightShoulder", z = -0.3f * env)
+            p.turn("RightUpperArm", z = -1.5f * env, x = -0.1f * env); p.turn("RightShoulder", z = -0.3f * env)
             p.turn("RightElbow", z = -(0.5f + 0.35f * s) * env)
             p.turn("RightWrist", z = -0.3f * env * s)
             p.turn("LeftUpperArm", z = 0.07f); p.turn("LeftElbow", x = -0.12f)
@@ -72,7 +72,7 @@ object BodyClips {
         Def("Cheer", 1.6f, true) { t, p ->
             val a = t / 1.6f * TAU
             val bounce = abs(sin(a))
-            p.raiseArms(1.95f + 0.15f * sin(2 * a), -0.1f)
+            p.raiseArms(1.5f + 0.12f * sin(2 * a), -0.1f)
             p.both("Elbow", x = -0.25f)
             p.turn("Hips", z = 0.05f * sin(a)); p.turn("Spine", z = -0.05f * sin(a))
             p.turn("Head", x = -0.1f, y = 0.15f * sin(a))
@@ -88,7 +88,7 @@ object BodyClips {
             p.both("Knee", x = 1.05f * crouch + 0.7f * air)
             p.both("Ankle", x = 0.25f * crouch)
             p.turn("Spine", x = 0.3f * crouch); p.turn("Chest", x = 0.1f * crouch)
-            p.raiseArms(0.07f + 1.9f * air, 0.8f * crouch)
+            p.raiseArms(0.07f + 1.4f * air, 0.8f * crouch)
             p.both("Elbow", x = -0.3f * air)
             p.turn("Head", x = -0.15f * crouch)
         },

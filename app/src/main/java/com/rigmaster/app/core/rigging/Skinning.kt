@@ -120,10 +120,11 @@ object Skinning {
                 }
             }
         }
+        val unreached = BooleanArray(n)
         for (i in 0 until n) {
             var first = Float.MAX_VALUE
             for ((_, d) in perJoint) first = min(first, d[i])
-            if (first == Float.MAX_VALUE) { cand[i * 8] = fallback[i]; candW[i * 8] = 1f; continue }
+            if (first == Float.MAX_VALUE) { cand[i * 8] = fallback[i]; candW[i * 8] = 1f; unreached[i] = true; continue }
             first = max(first, 1e-6f)
             for ((j, d) in perJoint) {
                 if (d[i] == Float.MAX_VALUE) continue
@@ -135,6 +136,8 @@ object Skinning {
         }
 
         headOwnsHeadSkin(surface, joints, height, cand, candW)
+        val garment = transferGarments(surface, height, cand, candW, unreached)
+        smoothJoints(surface, joints, height, cand, candW, garment)
 
         // Face bones: smooth local influence on top of the body weights.
         val face = joints.indices.filter { joints[it].face }
@@ -201,6 +204,194 @@ object Skinning {
                 candW[o + 7] = 0f
             }
             insert(cand, candW, i, head, total)
+        }
+    }
+
+    /** Connected pieces of the surface: a label per point and the number of pieces. */
+    internal fun components(surface: Surface): Pair<IntArray, Int> {
+        val n = surface.count
+        val label = IntArray(n) { -1 }
+        var count = 0
+        val stack = IntArray(n)
+        for (s in 0 until n) {
+            if (label[s] >= 0) continue
+            var top = 0
+            stack[top++] = s
+            label[s] = count
+            while (top > 0) {
+                val i = stack[--top]
+                for (e in surface.first(i) until surface.first(i + 1)) {
+                    val m = surface.neighbour(e)
+                    if (label[m] < 0) { label[m] = count; stack[top++] = m }
+                }
+            }
+            count++
+        }
+        return label to count
+    }
+
+    /**
+     * Separate clothes (shirt, trousers, hair, shoes) are not touched by the bones, which sit inside the
+     * body, so their points get no proper weights. Pieces like that take the weights of the nearest
+     * point of the pieces that were reached, so cloth and body move together. A small piece (glasses,
+     * eyeball, shoe sole) follows one bone rigidly, so it does not stretch like rubber.
+     * Returns the points that were treated as garment.
+     */
+    private fun transferGarments(surface: Surface, height: Float, cand: IntArray, candW: FloatArray, unreached: BooleanArray): BooleanArray {
+        val n = surface.count
+        val garment = BooleanArray(n)
+        val (label, pieces) = components(surface)
+        if (pieces < 2) return garment
+        val size = IntArray(pieces)
+        val lost = IntArray(pieces)
+        val lo = Array(pieces) { floatArrayOf(Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE) }
+        val hi = Array(pieces) { floatArrayOf(-Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE) }
+        for (i in 0 until n) {
+            val c = label[i]
+            size[c]++
+            if (unreached[i]) lost[c]++
+            val p = floatArrayOf(surface.x(i), surface.y(i), surface.z(i))
+            for (a in 0..2) { lo[c][a] = min(lo[c][a], p[a]); hi[c][a] = max(hi[c][a], p[a]) }
+        }
+        val weak = BooleanArray(pieces) { size[it] > 0 && lost[it] > size[it] * 0.4f }
+        if (weak.none { it } || weak.all { it }) return garment
+        // Spatial grid of the points that already have proper weights.
+        val cell = height * 0.02f
+        val grid = HashMap<Long, ArrayList<Int>>()
+        fun keyOf(cx: Long, cy: Long, cz: Long) = (((cx and 0x1FFFFF) shl 42) or ((cy and 0x1FFFFF) shl 21)) or (cz and 0x1FFFFF)
+        fun cellOf(v: Float) = Math.floor((v / cell).toDouble()).toLong()
+        for (i in 0 until n) if (!weak[label[i]]) grid.getOrPut(keyOf(cellOf(surface.x(i)), cellOf(surface.y(i)), cellOf(surface.z(i)))) { ArrayList() }.add(i)
+        fun nearest(i: Int): Int {
+            val cx = cellOf(surface.x(i))
+            val cy = cellOf(surface.y(i))
+            val cz = cellOf(surface.z(i))
+            var best = -1
+            var bestD = Float.MAX_VALUE
+            for (ring in 0..8) {
+                for (dx in -ring..ring) for (dy in -ring..ring) for (dz in -ring..ring) {
+                    if (max(kotlin.math.abs(dx), max(kotlin.math.abs(dy), kotlin.math.abs(dz))) != ring) continue
+                    val list = grid[keyOf(cx + dx, cy + dy, cz + dz)] ?: continue
+                    for (m in list) {
+                        val ex = surface.x(m) - surface.x(i); val ey = surface.y(m) - surface.y(i); val ez = surface.z(m) - surface.z(i)
+                        val d = ex * ex + ey * ey + ez * ez
+                        if (d < bestD) { bestD = d; best = m }
+                    }
+                }
+                // A hit within the current ring cannot be beaten by a farther ring.
+                if (best >= 0 && sqrt(bestD) <= ring * cell) break
+            }
+            return best
+        }
+        val source = IntArray(n) { -1 }
+        for (i in 0 until n) if (weak[label[i]]) source[i] = nearest(i)
+        for (c in 0 until pieces) {
+            if (!weak[c]) continue
+            val diag = sqrt((hi[c][0] - lo[c][0]).let { it * it } + (hi[c][1] - lo[c][1]).let { it * it } + (hi[c][2] - lo[c][2]).let { it * it })
+            val rigid = diag < height * 0.12f
+            var dominant = -1
+            if (rigid) {
+                val votes = HashMap<Int, Float>()
+                for (i in 0 until n) if (label[i] == c && source[i] >= 0) {
+                    val o = source[i] * 8
+                    for (k in 0 until 8) if (cand[o + k] >= 0) votes[cand[o + k]] = (votes[cand[o + k]] ?: 0f) + candW[o + k]
+                }
+                dominant = votes.maxByOrNull { it.value }?.key ?: -1
+            }
+            for (i in 0 until n) {
+                if (label[i] != c || source[i] < 0) continue
+                garment[i] = !rigid
+                val o = i * 8
+                val s = source[i] * 8
+                if (rigid && dominant >= 0) {
+                    for (k in 0 until 8) { cand[o + k] = -1; candW[o + k] = 0f }
+                    cand[o] = dominant; candW[o] = 1f
+                } else if (!rigid) {
+                    for (k in 0 until 8) { cand[o + k] = cand[s + k]; candW[o + k] = candW[s + k] }
+                }
+            }
+        }
+        return garment
+    }
+
+    /**
+     * Soft transitions at the shoulders, elbows, hips and knees: the weights are averaged with their
+     * neighbours over a distance of about two percent of the body height (more steps on denser meshes),
+     * so bending a joint does not pinch or stretch the skin. The head and face are left alone.
+     */
+    private fun smoothJoints(surface: Surface, joints: List<Joint>, height: Float, cand: IntArray, candW: FloatArray, garment: BooleanArray) {
+        val n = surface.count
+        val bendy = joints.indices.filter { i ->
+            val name = joints[i].name
+            !joints[i].face && listOf("UpperArm", "Elbow", "Shoulder", "UpperLeg", "Knee", "Hips").any { name.contains(it) }
+        }
+        if (bendy.isEmpty() || n == 0) return
+        val head = joints.indexOfFirst { it.name == "Head" }
+        val headY = if (head >= 0) joints[head].y else Float.MAX_VALUE
+        val reach = height * 0.07f
+        val active = BooleanArray(n)
+        var activeCount = 0
+        for (i in 0 until n) {
+            val o = i * 8
+            if (cand[o] == head && candW[o] > 0.9f) continue
+            if (surface.y(i) > headY - height * 0.02f) continue
+            var near = garment[i]
+            if (!near) for (b in bendy) {
+                val dx = surface.x(i) - joints[b].x; val dy = surface.y(i) - joints[b].y; val dz = surface.z(i) - joints[b].z
+                if (dx * dx + dy * dy + dz * dz < reach * reach) { near = true; break }
+            }
+            if (near) { active[i] = true; activeCount++ }
+        }
+        if (activeCount == 0) return
+        var edgeSum = 0f
+        var edgeN = 0
+        var i = 0
+        while (i < n && edgeN < 4000) {
+            if (active[i]) surface.forNeighbours(i) { m -> edgeSum += surface.length(i, m); edgeN++ }
+            i += 7
+        }
+        val edge = if (edgeN > 0) edgeSum / edgeN else height * 0.01f
+        val lambda = 0.5f
+        val steps = (((height * 0.02f) / max(edge, 1e-6f)).let { it * it } / lambda).toInt().coerceIn(4, 30)
+        var cur = cand to candW
+        var nxt = cand.copyOf() to candW.copyOf()
+        val ids = IntArray(8 * 70)
+        val ws = FloatArray(8 * 70)
+        for (step in 0 until steps) {
+            val (c0, w0) = cur
+            val (c1, w1) = nxt
+            for (p in 0 until n) {
+                val o = p * 8
+                if (!active[p]) {
+                    if (step == 0) continue
+                    for (k in 0 until 8) { c1[o + k] = c0[o + k]; w1[o + k] = w0[o + k] }
+                    continue
+                }
+                var deg = 0
+                surface.forNeighbours(p) { deg++ }
+                if (deg == 0 || deg > 64) { for (k in 0 until 8) { c1[o + k] = c0[o + k]; w1[o + k] = w0[o + k] }; continue }
+                var count = 0
+                fun add(owner: Int, share: Float) {
+                    val q = owner * 8
+                    for (k in 0 until 8) {
+                        val j = c0[q + k]
+                        if (j < 0 || w0[q + k] <= 0f) continue
+                        var found = -1
+                        for (e in 0 until count) if (ids[e] == j) { found = e; break }
+                        if (found >= 0) ws[found] += w0[q + k] * share
+                        else if (count < ids.size) { ids[count] = j; ws[count] = w0[q + k] * share; count++ }
+                    }
+                }
+                add(p, 1f - lambda)
+                val each = lambda / deg
+                surface.forNeighbours(p) { m -> add(m, each) }
+                for (k in 0 until 8) { c1[o + k] = -1; w1[o + k] = 0f }
+                for (e in 0 until count) insert(c1, w1, p, ids[e], ws[e])
+            }
+            val t = cur; cur = nxt; nxt = t
+        }
+        if (cur.first !== cand) {
+            System.arraycopy(cur.first, 0, cand, 0, cand.size)
+            System.arraycopy(cur.second, 0, candW, 0, candW.size)
         }
     }
 
