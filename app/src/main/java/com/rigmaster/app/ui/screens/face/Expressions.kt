@@ -9,8 +9,17 @@ class Expression(val name: String, val emoji: String, val jawDegrees: Float, val
     /** dx is outward from the middle of the face, dy up, dz forward. side: 0 both, 1 left only, -1 right only. */
     class Move(val bone: String, val dx: Float, val dy: Float, val dz: Float = 0f, val side: Int = 0)
 
+    fun jawRadians(amount: Float) = Math.toRadians((jawDegrees * amount).toDouble()).toFloat()
+
     /** Movement of every bone in model units, jaw rotation included. */
-    fun deltas(joints: List<Joint>, headHeight: Float, amount: Float): Array<FloatArray> {
+    fun deltas(joints: List<Joint>, headHeight: Float, amount: Float): Array<FloatArray> =
+        compute(joints, headHeight, amount, true)
+
+    /** Movement of the bones without the jaw turning (for animation, where the jaw joint itself rotates). */
+    fun moveDeltas(joints: List<Joint>, headHeight: Float, amount: Float): Array<FloatArray> =
+        compute(joints, headHeight, amount, false)
+
+    private fun compute(joints: List<Joint>, headHeight: Float, amount: Float, withJaw: Boolean): Array<FloatArray> {
         val out = Array(joints.size) { FloatArray(3) }
         val jaw = joints.indexOfFirst { it.name == "Jaw" }
         val angle = Math.toRadians((jawDegrees * amount).toDouble())
@@ -31,7 +40,7 @@ class Expression(val name: String, val emoji: String, val jawDegrees: Float, val
             var parent = i
             var onJaw = false
             while (parent >= 0) { if (parent == jaw) onJaw = true; parent = joints[parent].parent }
-            if (onJaw && jaw >= 0) {
+            if (withJaw && onJaw && jaw >= 0) {
                 val dy = j.y - joints[jaw].y
                 val dz = j.z - joints[jaw].z
                 out[i][1] += dy * c - dz * s - dy

@@ -361,7 +361,7 @@ object RigEngine {
     // ---------------- export ----------------
 
     /** Returns a new GLB. The input bytes are never modified. */
-    fun export(g: Geometry, joints: List<Joint>): ByteArray {
+    fun export(g: Geometry, joints: List<Joint>, clips: List<com.rigmaster.app.core.animation.AnimClip> = emptyList()): ByteArray {
         val json = JSONObject(g.json.toString())
         val nodes = json.getJSONArray("nodes")
         val meshes = json.getJSONArray("meshes")
@@ -370,14 +370,14 @@ object RigEngine {
         val bin = ByteArrayOutputStream()
         bin.write(g.bin)
 
-        fun accessor(bytes: ByteArray, componentType: Int, count: Int, type: String): Int {
+        fun accessor(bytes: ByteArray, componentType: Int, count: Int, type: String, range: Pair<Float, Float>? = null): Int {
             while (bin.size() % 4 != 0) bin.write(0)
             views.put(JSONObject().put("buffer", 0).put("byteOffset", bin.size()).put("byteLength", bytes.size))
             bin.write(bytes)
-            accessors.put(
-                JSONObject().put("bufferView", views.length() - 1).put("componentType", componentType)
-                    .put("count", count).put("type", type)
-            )
+            val a = JSONObject().put("bufferView", views.length() - 1).put("componentType", componentType)
+                .put("count", count).put("type", type)
+            if (range != null) a.put("min", JSONArray(listOf(range.first.toDouble()))).put("max", JSONArray(listOf(range.second.toDouble())))
+            accessors.put(a)
             return accessors.length() - 1
         }
 
@@ -468,6 +468,36 @@ object RigEngine {
                 prim.put("attributes", attr)
             }
             node.put("skin", 0)
+        }
+
+        if (clips.isNotEmpty()) {
+            val animations = JSONArray()
+            for (clip in clips) {
+                val times = buffer(clip.frames * 4)
+                for (f in 0 until clip.frames) times.putFloat(f / clip.fps)
+                val timeAccessor = accessor(times.array(), 5126, clip.frames, "SCALAR", 0f to (clip.frames - 1) / clip.fps)
+                val samplers = JSONArray()
+                val channels = JSONArray()
+                fun add(joint: Int, path: String, data: FloatArray, type: String) {
+                    val bytes = buffer(data.size * 4)
+                    data.forEach { bytes.putFloat(it) }
+                    val out = accessor(bytes.array(), 5126, clip.frames, type)
+                    samplers.put(JSONObject().put("input", timeAccessor).put("output", out).put("interpolation", "LINEAR"))
+                    channels.put(
+                        JSONObject().put("sampler", samplers.length() - 1)
+                            .put("target", JSONObject().put("node", base + joint).put("path", path))
+                    )
+                }
+                for (t in clip.tracks) {
+                    require(t.joint in joints.indices) { "Animation ${clip.name} uses a bone that does not exist." }
+                    t.rotations?.let { add(t.joint, "rotation", it, "VEC4") }
+                    t.translations?.let { add(t.joint, "translation", it, "VEC3") }
+                }
+                if (channels.length() > 0) animations.put(
+                    JSONObject().put("name", clip.name).put("samplers", samplers).put("channels", channels)
+                )
+            }
+            if (animations.length() > 0) json.put("animations", animations)
         }
 
         val scene = json.getJSONArray("scenes").getJSONObject(json.optInt("scene"))

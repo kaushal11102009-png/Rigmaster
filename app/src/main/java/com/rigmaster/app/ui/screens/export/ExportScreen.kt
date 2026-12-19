@@ -18,6 +18,7 @@ import com.rigmaster.app.core.importer.ModelStore
 import com.rigmaster.app.core.rigging.RigEngine
 import com.rigmaster.app.core.rigging.RigSession
 import com.rigmaster.app.ui.components.*
+import com.rigmaster.app.ui.screens.face.FaceClips
 import com.rigmaster.app.ui.screens.rig.SkeletonCanvas
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -34,10 +35,19 @@ fun ExportScreen(onBack: () -> Unit, onNewModel: () -> Unit) {
     var saved by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(geometry) {
+    val hasFace = RigSession.joints.any { it.face }
+    var withFace by remember { mutableStateOf(true) }
+    var clipCount by remember { mutableStateOf(0) }
+
+    LaunchedEffect(geometry, withFace) {
         if (geometry == null) return@LaunchedEffect
+        file = null
         try {
-            file = withContext(Dispatchers.Default) { RigEngine.export(geometry, RigSession.joints) }
+            file = withContext(Dispatchers.Default) {
+                val clips = if (withFace && hasFace) FaceClips.build(RigSession.joints, FaceClips.headHeight(geometry.hi[1], RigSession.joints)) else emptyList()
+                clipCount = clips.size
+                RigEngine.export(geometry, RigSession.joints, clips)
+            }
         } catch (e: Exception) {
             error = e.message ?: "Export failed."
         } catch (e: OutOfMemoryError) {
@@ -79,7 +89,14 @@ fun ExportScreen(onBack: () -> Unit, onNewModel: () -> Unit) {
             Panel(Modifier.fillMaxWidth()) {
                 Text(name, color = Navy, fontWeight = FontWeight.Bold, maxLines = 1)
                 val size = file?.let { String.format(Locale.US, "%.1f MB", it.size / 1048576.0) } ?: "…"
-                Text("GLB • $size • ${RigSession.joints.size} bones • original file unchanged", color = Muted, fontSize = 12.sp)
+                Text(
+                    "GLB • $size • ${RigSession.joints.size} bones" + (if (clipCount > 0 && withFace) " • $clipCount animations" else "") + " • original file unchanged",
+                    color = Muted, fontSize = 12.sp
+                )
+            }
+            if (hasFace) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(withFace, { withFace = it })
+                Text("Add face animations (smile, laugh, speak, blink, ...)", color = Navy, fontSize = 13.sp)
             }
             GradientButton("Download", enabled = file != null) { save.launch(name) }
             TextButton(onClick = onNewModel) { Text("New Model") }
