@@ -191,7 +191,16 @@ class PreviewMesh(val layers: List<Layer>) {
                 val map = surface.pointOf[k]
                 val colours = g.vertexColors?.getOrNull(k)
                 val uvs = m.uvs
-                val key = HashMap<Long, Int>(8192)
+                // Texture islands are the connected pieces of the index graph; merging across a seam would sample the gap.
+                val parent = IntArray(n) { it }
+                fun find(x: Int): Int { var r = x; while (parent[r] != r) r = parent[r]; var c = x; while (parent[c] != r) { val nx = parent[c]; parent[c] = r; c = nx }; return r }
+                var q = 0
+                while (q + 2 < m.indices.size) {
+                    val ra = find(m.indices[q]); val rb = find(m.indices[q + 1]); val rc = find(m.indices[q + 2])
+                    parent[rb] = ra; parent[find(rc)] = find(ra)
+                    q += 3
+                }
+                val key = HashMap<Pair<Long, Int>, Int>(8192)
                 val cluster = IntArray(n)
                 val sum = ArrayList<FloatArray>()   // x y z u v r g b count
                 val gone = plan?.removed?.getOrNull(k)?.takeIf { it.size == m.indices.size / 3 }
@@ -200,14 +209,10 @@ class PreviewMesh(val layers: List<Layer>) {
                     val cy = ((m.positions[v * 3 + 1] - g.lo[1]) / cell).toLong()
                     val cz = ((m.positions[v * 3 + 2] - g.lo[2]) / cell).toLong()
                     var packed = (cx shl 40) or (cy shl 20) or cz
-                    if (uvs != null) {
-                        val u = Math.floorMod(floor(uvs[v * 2] * 48f).toInt(), 64).toLong()
-                        val w = Math.floorMod(floor(uvs[v * 2 + 1] * 48f).toInt(), 64).toLong()
-                        packed = packed * 4099L + u * 64L + w
-                    }
+                    val island = if (uvs != null) find(v) else 0
                     // Around the mouth every vertex stays on its own so the slit is not closed up.
                     if (plan != null && plan.near(m.positions[v * 3], m.positions[v * 3 + 1], m.positions[v * 3 + 2])) packed = -1L - v
-                    val id = key.getOrPut(packed) { sum.add(FloatArray(9)); sum.size - 1 }
+                    val id = key.getOrPut(packed to island) { sum.add(FloatArray(9)); sum.size - 1 }
                     cluster[v] = id
                     val s = sum[id]
                     s[0] += m.positions[v * 3]; s[1] += m.positions[v * 3 + 1]; s[2] += m.positions[v * 3 + 2]
@@ -238,7 +243,7 @@ class PreviewMesh(val layers: List<Layer>) {
                     rest[c * 3] = m.positions[rep * 3]; rest[c * 3 + 1] = m.positions[rep * 3 + 1]; rest[c * 3 + 2] = m.positions[rep * 3 + 2]
                     val src = map[rep]
                     for (j in 0..3) { pid[c * 4 + j] = ids[src * 4 + j]; pw[c * 4 + j] = weights[src * 4 + j] }
-                    if (uv != null) { uv[c * 2] = s[3] / s[8]; uv[c * 2 + 1] = s[4] / s[8] }
+                    if (uv != null) { uv[c * 2] = uvs!![rep * 2]; uv[c * 2 + 1] = uvs[rep * 2 + 1] }
                     col[c] = (255 shl 24) or ((s[5] / s[8]).toInt() shl 16) or ((s[6] / s[8]).toInt() shl 8) or (s[7] / s[8]).toInt()
                 }
                 val tris = ArrayList<Int>()

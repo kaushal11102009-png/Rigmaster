@@ -31,6 +31,11 @@ object BodyClips {
             val add = Quat.euler(x, y, z)
             q[bone] = q[bone]?.let { Quat.multiply(it, add) } ?: add
         }
+        /** Lifts both arms sideways by z and lets the collarbones follow, so the shirt does not bunch up. */
+        fun raiseArms(z: Float, x: Float = 0f) {
+            both("UpperArm", x = x, z = z)
+            both("Shoulder", z = 0.2f * (z - 0.1f).coerceAtLeast(0f))
+        }
         /** Same turn on the left and right bone; z and y mirror, x does not. */
         fun both(bone: String, x: Float = 0f, y: Float = 0f, z: Float = 0f) {
             turn("Left$bone", x, y, z)
@@ -53,12 +58,12 @@ object BodyClips {
             p.both("UpperArm", z = 0.07f + 0.015f * sin(a)); p.both("Elbow", x = -0.12f)
             p.dy = 0.002f * sin(a)
         },
-        Def("Walk", 1.0f, true) { t, p -> gait(t / 1.0f * TAU, p, 0.6f, 0.9f, 0.6f, 0.012f, 0.05f, 0.1f, 0.35f) },
-        Def("Run", 0.62f, true) { t, p -> gait(t / 0.62f * TAU, p, 1.0f, 1.5f, 0.95f, 0.035f, 0.16f, 0.2f, 1.4f) },
+        Def("Walk", 1.0f, true) { t, p -> gait(t / 1.0f * TAU, p, 0.45f, 0.65f, 0.5f, 0.01f, 0.04f, 0.07f, 0.3f) },
+        Def("Run", 0.62f, true) { t, p -> gait(t / 0.62f * TAU, p, 0.8f, 1.2f, 0.85f, 0.03f, 0.14f, 0.15f, 1.3f) },
         Def("Wave", 2.6f, true) { t, p ->
             val env = smooth(t, 0f, 0.4f) * (1 - smooth(t, 2.2f, 2.6f))
             val s = sin(TAU * 3f * t)
-            p.turn("RightUpperArm", z = -1.75f * env, x = -0.1f * env)
+            p.turn("RightUpperArm", z = -1.75f * env, x = -0.1f * env); p.turn("RightShoulder", z = -0.3f * env)
             p.turn("RightElbow", z = -(0.5f + 0.35f * s) * env)
             p.turn("RightWrist", z = -0.3f * env * s)
             p.turn("LeftUpperArm", z = 0.07f); p.turn("LeftElbow", x = -0.12f)
@@ -67,7 +72,7 @@ object BodyClips {
         Def("Cheer", 1.6f, true) { t, p ->
             val a = t / 1.6f * TAU
             val bounce = abs(sin(a))
-            p.both("UpperArm", z = 2.2f + 0.15f * sin(2 * a), x = -0.1f)
+            p.raiseArms(1.95f + 0.15f * sin(2 * a), -0.1f)
             p.both("Elbow", x = -0.25f)
             p.turn("Hips", z = 0.05f * sin(a)); p.turn("Spine", z = -0.05f * sin(a))
             p.turn("Head", x = -0.1f, y = 0.15f * sin(a))
@@ -83,7 +88,7 @@ object BodyClips {
             p.both("Knee", x = 1.05f * crouch + 0.7f * air)
             p.both("Ankle", x = 0.25f * crouch)
             p.turn("Spine", x = 0.3f * crouch); p.turn("Chest", x = 0.1f * crouch)
-            p.both("UpperArm", x = 0.8f * crouch, z = 0.07f + 2.2f * air)
+            p.raiseArms(0.07f + 1.9f * air, 0.8f * crouch)
             p.both("Elbow", x = -0.3f * air)
             p.turn("Head", x = -0.15f * crouch)
         },
@@ -97,7 +102,7 @@ object BodyClips {
             p.both("UpperLeg", x = -0.5f * crouch - 1.5f * tuck)
             p.both("Knee", x = 1.0f * crouch + 2.0f * tuck)
             p.turn("Spine", x = 0.3f * crouch + 0.5f * tuck)
-            p.both("UpperArm", x = 0.9f * crouch - 1.6f * tuck, z = 0.07f + 1.3f * (1 - tuck) * smooth(u, 0f, 0.2f) * (1 - smooth(u, 0.4f, 0.6f)))
+            p.raiseArms(0.07f + 1.1f * (1 - tuck) * smooth(u, 0f, 0.2f) * (1 - smooth(u, 0.4f, 0.6f)), 0.9f * crouch - 1.6f * tuck)
             p.both("Elbow", x = -0.6f * tuck)
         }
     )
@@ -109,10 +114,10 @@ object BodyClips {
             val ph = if (side == 1) a else a + PI.toFloat()
             val sw = sin(ph)
             val cw = cos(ph)
-            val knee = 0.1f + kneeBend * max(0f, cw)
-            p.turn("${name}UpperLeg", x = -legSwing * sw, z = 0.02f * side)
+            val knee = 0.06f + kneeBend * max(0f, cw)
+            p.turn("${name}UpperLeg", x = -legSwing * sw)
             p.turn("${name}Knee", x = knee)
-            p.turn("${name}Ankle", x = 0.8f * legSwing * sw - 0.6f * knee)
+            p.turn("${name}Ankle", x = 0.5f * (legSwing * sw - knee))
             // The arm swings against the leg on the same side.
             p.turn("${name}UpperArm", x = armSwing * sw, z = 0.08f * side)
             p.turn("${name}Elbow", x = -(elbow * 0.6f + elbow * 0.4f * max(0f, -sw)))
