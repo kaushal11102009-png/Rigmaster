@@ -115,96 +115,146 @@ class Skeleton(val joints: List<Joint>) {
 }
 
 /**
- * A light copy of the model for live preview: nearby surface points are merged into one, so a model
- * with 100,000+ vertices becomes a few thousand triangles that a phone can skin and draw every frame.
+ * A light copy of the model for live preview. Vertices that are close in space AND in the texture are
+ * merged, so the textures stay sharp while a 100,000+ vertex model becomes a few ten-thousand triangles
+ * that a phone can skin and draw every frame.
  */
-class PreviewMesh(
-    val rest: FloatArray, val ids: ShortArray, val weights: FloatArray,
-    val colors: IntArray, val triangles: IntArray
-) {
-    val count get() = rest.size / 3
+class PreviewMesh(val layers: List<Layer>) {
+    class Layer(
+        val rest: FloatArray, val ids: ShortArray, val weights: FloatArray,
+        val uv: FloatArray?, val colors: IntArray?, val fill: Int, val image: ByteArray?, val triangles: IntArray
+    ) {
+        val count get() = rest.size / 3
+        val posed = FloatArray(rest.size)
 
-    /** Moves every point with the skeleton's current pose. */
-    fun skin(skeleton: Skeleton, out: FloatArray) {
-        val m = skeleton.matrices
-        for (i in 0 until count) {
-            val x = rest[i * 3]; val y = rest[i * 3 + 1]; val z = rest[i * 3 + 2]
-            var ox = 0f; var oy = 0f; var oz = 0f
-            for (k in 0..3) {
-                val w = weights[i * 4 + k]
-                if (w <= 0f) continue
-                val b = ids[i * 4 + k] * 12
-                ox += w * (m[b] * x + m[b + 1] * y + m[b + 2] * z + m[b + 3])
-                oy += w * (m[b + 4] * x + m[b + 5] * y + m[b + 6] * z + m[b + 7])
-                oz += w * (m[b + 8] * x + m[b + 9] * y + m[b + 10] * z + m[b + 11])
+        /** Moves every point with the skeleton's current pose. */
+        fun skin(skeleton: Skeleton) {
+            val m = skeleton.matrices
+            for (i in 0 until count) {
+                val x = rest[i * 3]; val y = rest[i * 3 + 1]; val z = rest[i * 3 + 2]
+                var ox = 0f; var oy = 0f; var oz = 0f
+                for (k in 0..3) {
+                    val w = weights[i * 4 + k]
+                    if (w <= 0f) continue
+                    val b = ids[i * 4 + k] * 12
+                    ox += w * (m[b] * x + m[b + 1] * y + m[b + 2] * z + m[b + 3])
+                    oy += w * (m[b + 4] * x + m[b + 5] * y + m[b + 6] * z + m[b + 7])
+                    oz += w * (m[b + 8] * x + m[b + 9] * y + m[b + 10] * z + m[b + 11])
+                }
+                posed[i * 3] = ox; posed[i * 3 + 1] = oy; posed[i * 3 + 2] = oz
             }
-            out[i * 3] = ox; out[i * 3 + 1] = oy; out[i * 3 + 2] = oz
         }
     }
+
+    val triangleCount get() = layers.sumOf { it.triangles.size / 3 }
+
+    fun skin(skeleton: Skeleton) { for (l in layers) l.skin(skeleton) }
 
     companion object {
         private const val FALLBACK = 0xFFA9BCDD.toInt()
 
-        fun build(g: Geometry, ids: ShortArray, weights: FloatArray, cellsAcross: Int = 110): PreviewMesh {
+        fun build(g: Geometry, joints: List<Joint>, ids: ShortArray, weights: FloatArray, maxTriangles: Int = 40_000): PreviewMesh {
+            val meshes = com.rigmaster.app.core.importer.DrawMeshes.build(g)
+            require(meshes.size == g.surface.pointOf.size) { "The model could not be prepared for preview." }
+            val plan = com.rigmaster.app.core.rigging.MouthInterior.plan(g, joints)
+            var across = 150
+            var result = layers(g, meshes, ids, weights, across, plan)
+            var tries = 0
+            while (result.sumOf { it.triangles.size / 3 } > maxTriangles && tries < 8) {
+                across = (across * 0.82f).toInt().coerceAtLeast(30)
+                result = layers(g, meshes, ids, weights, across, plan)
+                tries++
+            }
+            // The mouth interior is drawn first, so the face skin covers it except at the slit.
+            val inside = plan?.parts?.map { part ->
+                val n = part.positions.size / 3
+                val pid = ShortArray(n * 4)
+                val pw = FloatArray(n * 4)
+                for (i in 0 until n) { pid[i * 4] = part.joint.toShort(); pw[i * 4] = 1f }
+                val c = part.color
+                val fill = (255 shl 24) or ((c[0] * 255).toInt() shl 16) or ((c[1] * 255).toInt() shl 8) or (c[2] * 255).toInt()
+                Layer(part.positions, pid, pw, null, null, fill, null, part.indices)
+            } ?: emptyList()
+            return PreviewMesh(inside + result)
+        }
+
+        private fun layers(
+            g: Geometry, meshes: List<com.rigmaster.app.core.importer.DrawMesh>,
+            ids: ShortArray, weights: FloatArray, across: Int, plan: com.rigmaster.app.core.rigging.MouthPlan?
+        ): List<Layer> {
             val surface = g.surface
-            val n = surface.count
-            // Colour of every welded point (the first vertex that maps to it).
-            val colour = IntArray(n) { FALLBACK }
-            val seen = BooleanArray(n)
-            g.vertexColors?.let { all ->
-                for ((prim, map) in surface.pointOf.withIndex()) {
-                    val c = all.getOrNull(prim) ?: continue
-                    for (v in map.indices) if (!seen[map[v]] && v < c.size) { colour[map[v]] = c[v]; seen[map[v]] = true }
+            val cell = max(g.hi[0] - g.lo[0], max(g.hi[1] - g.lo[1], g.hi[2] - g.lo[2])) / across
+            val out = ArrayList<Layer>()
+            for ((k, m) in meshes.withIndex()) {
+                val n = m.positions.size / 3
+                if (n == 0 || m.indices.isEmpty()) continue
+                val map = surface.pointOf[k]
+                val colours = g.vertexColors?.getOrNull(k)
+                val uvs = m.uvs
+                val key = HashMap<Long, Int>(8192)
+                val cluster = IntArray(n)
+                val sum = ArrayList<FloatArray>()   // x y z u v r g b count
+                val gone = plan?.removed?.getOrNull(k)?.takeIf { it.size == m.indices.size / 3 }
+                for (v in 0 until n) {
+                    val cx = ((m.positions[v * 3] - g.lo[0]) / cell).toLong()
+                    val cy = ((m.positions[v * 3 + 1] - g.lo[1]) / cell).toLong()
+                    val cz = ((m.positions[v * 3 + 2] - g.lo[2]) / cell).toLong()
+                    var packed = (cx shl 40) or (cy shl 20) or cz
+                    if (uvs != null) {
+                        val u = Math.floorMod(floor(uvs[v * 2] * 48f).toInt(), 64).toLong()
+                        val w = Math.floorMod(floor(uvs[v * 2 + 1] * 48f).toInt(), 64).toLong()
+                        packed = packed * 4099L + u * 64L + w
+                    }
+                    // Around the mouth every vertex stays on its own so the slit is not closed up.
+                    if (plan != null && plan.near(m.positions[v * 3], m.positions[v * 3 + 1], m.positions[v * 3 + 2])) packed = -1L - v
+                    val id = key.getOrPut(packed) { sum.add(FloatArray(9)); sum.size - 1 }
+                    cluster[v] = id
+                    val s = sum[id]
+                    s[0] += m.positions[v * 3]; s[1] += m.positions[v * 3 + 1]; s[2] += m.positions[v * 3 + 2]
+                    if (uvs != null) { s[3] += uvs[v * 2]; s[4] += uvs[v * 2 + 1] }
+                    val c = colours?.getOrNull(v) ?: FALLBACK
+                    s[5] += (c shr 16 and 255); s[6] += (c shr 8 and 255); s[7] += (c and 255)
+                    s[8] += 1f
                 }
-            }
-            val cell = max(g.hi[0] - g.lo[0], max(g.hi[1] - g.lo[1], g.hi[2] - g.lo[2])) / cellsAcross
-            val key = HashMap<Long, Int>(8192)
-            val cluster = IntArray(n)
-            val sum = ArrayList<FloatArray>()   // x, y, z, r, g, b, count
-            for (i in 0 until n) {
-                val cx = ((surface.x(i) - g.lo[0]) / cell).toLong()
-                val cy = ((surface.y(i) - g.lo[1]) / cell).toLong()
-                val cz = ((surface.z(i) - g.lo[2]) / cell).toLong()
-                val k = (cx shl 42) or (cy shl 21) or cz
-                val id = key.getOrPut(k) { sum.add(FloatArray(7)); sum.size - 1 }
-                cluster[i] = id
-                val s = sum[id]
-                val c = colour[i]
-                s[0] += surface.x(i); s[1] += surface.y(i); s[2] += surface.z(i)
-                s[3] += (c shr 16 and 255); s[4] += (c shr 8 and 255); s[5] += (c and 255); s[6] += 1f
-            }
-            val m = sum.size
-            // The member closest to the average lends its skin weights.
-            val best = IntArray(m) { -1 }
-            val bestD = FloatArray(m) { Float.MAX_VALUE }
-            for (i in 0 until n) {
-                val s = sum[cluster[i]]
-                val dx = surface.x(i) - s[0] / s[6]; val dy = surface.y(i) - s[1] / s[6]; val dz = surface.z(i) - s[2] / s[6]
-                val d = dx * dx + dy * dy + dz * dz
-                if (d < bestD[cluster[i]]) { bestD[cluster[i]] = d; best[cluster[i]] = i }
-            }
-            val rest = FloatArray(m * 3)
-            val pid = ShortArray(m * 4)
-            val pw = FloatArray(m * 4)
-            val col = IntArray(m)
-            for (c in 0 until m) {
-                val s = sum[c]
-                val src = best[c]
-                rest[c * 3] = surface.x(src); rest[c * 3 + 1] = surface.y(src); rest[c * 3 + 2] = surface.z(src)
-                for (k in 0..3) { pid[c * 4 + k] = ids[src * 4 + k]; pw[c * 4 + k] = weights[src * 4 + k] }
-                col[c] = (255 shl 24) or ((s[3] / s[6]).toInt() shl 16) or ((s[4] / s[6]).toInt() shl 8) or (s[5] / s[6]).toInt()
-            }
-            val tris = ArrayList<Int>()
-            for ((prim, tri) in g.triangles.withIndex()) {
-                val map = surface.pointOf[prim]
+                val count = sum.size
+                val best = IntArray(count) { -1 }
+                val bestD = FloatArray(count) { Float.MAX_VALUE }
+                for (v in 0 until n) {
+                    val s = sum[cluster[v]]
+                    val dx = m.positions[v * 3] - s[0] / s[8]
+                    val dy = m.positions[v * 3 + 1] - s[1] / s[8]
+                    val dz = m.positions[v * 3 + 2] - s[2] / s[8]
+                    val d = dx * dx + dy * dy + dz * dz
+                    if (d < bestD[cluster[v]]) { bestD[cluster[v]] = d; best[cluster[v]] = v }
+                }
+                val rest = FloatArray(count * 3)
+                val pid = ShortArray(count * 4)
+                val pw = FloatArray(count * 4)
+                val uv = if (uvs != null) FloatArray(count * 2) else null
+                val col = IntArray(count)
+                for (c in 0 until count) {
+                    val s = sum[c]
+                    val rep = best[c]
+                    rest[c * 3] = m.positions[rep * 3]; rest[c * 3 + 1] = m.positions[rep * 3 + 1]; rest[c * 3 + 2] = m.positions[rep * 3 + 2]
+                    val src = map[rep]
+                    for (j in 0..3) { pid[c * 4 + j] = ids[src * 4 + j]; pw[c * 4 + j] = weights[src * 4 + j] }
+                    if (uv != null) { uv[c * 2] = s[3] / s[8]; uv[c * 2 + 1] = s[4] / s[8] }
+                    col[c] = (255 shl 24) or ((s[5] / s[8]).toInt() shl 16) or ((s[6] / s[8]).toInt() shl 8) or (s[7] / s[8]).toInt()
+                }
+                val tris = ArrayList<Int>()
                 var t = 0
-                while (t + 2 < tri.size) {
-                    val a = cluster[map[tri[t]]]; val b = cluster[map[tri[t + 1]]]; val c = cluster[map[tri[t + 2]]]
+                while (t + 2 < m.indices.size) {
+                    if (gone != null && gone[t / 3]) { t += 3; continue }
+                    val a = cluster[m.indices[t]]; val b = cluster[m.indices[t + 1]]; val c = cluster[m.indices[t + 2]]
                     if (a != b && b != c && a != c) { tris.add(a); tris.add(b); tris.add(c) }
                     t += 3
                 }
+                if (tris.isEmpty()) continue
+                val base = m.color
+                val fill = (255 shl 24) or ((base[0] * 255).toInt() shl 16) or ((base[1] * 255).toInt() shl 8) or (base[2] * 255).toInt()
+                out.add(Layer(rest, pid, pw, uv, if (colours != null) col else null, fill, m.image, tris.toIntArray()))
             }
-            return PreviewMesh(rest, pid, pw, col, tris.toIntArray())
+            return out
         }
     }
 }

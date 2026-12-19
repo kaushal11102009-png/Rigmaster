@@ -414,6 +414,8 @@ object RigEngine {
 
         // A skinned mesh ignores its node transform, so vertices are rewritten in world space.
         val used = HashSet<Int>()
+        val mouth = MouthInterior.plan(g, joints)
+        var primitiveNumber = 0
         for (part in g.parts) {
             val node = nodes.getJSONObject(part.node)
             var meshIndex = part.mesh
@@ -426,6 +428,18 @@ object RigEngine {
             val prims = meshes.getJSONObject(meshIndex).getJSONArray("primitives")
             for ((p, positions) in part.primitives.withIndex()) {
                 val prim = prims.getJSONObject(p)
+                val number = primitiveNumber++
+                // Cut the lip slit: the triangles inside it are left out of the index list.
+                mouth?.removed?.getOrNull(number)?.let { gone ->
+                    val tri = g.triangles[number]
+                    if (gone.any { it } && tri.size == gone.size * 3) {
+                        val kept = ArrayList<Int>()
+                        for (t in gone.indices) if (!gone[t]) { kept.add(tri[t * 3]); kept.add(tri[t * 3 + 1]); kept.add(tri[t * 3 + 2]) }
+                        val bytes = buffer(kept.size * 4)
+                        kept.forEach { bytes.putInt(it) }
+                        prim.put("indices", accessor(bytes.array(), 5125, kept.size, "SCALAR"))
+                    }
+                }
                 val attr = JSONObject(prim.getJSONObject("attributes").toString())
                 val count = positions.size / 3
                 val pos = buffer(positions.size * 4)
@@ -473,6 +487,49 @@ object RigEngine {
                 prim.put("attributes", attr)
             }
             node.put("skin", 0)
+        }
+
+        if (mouth != null) {
+            val materials = json.optJSONArray("materials") ?: JSONArray().also { json.put("materials", it) }
+            val primitives = JSONArray()
+            for (part in mouth.parts) {
+                val n = part.positions.size / 3
+                val pos = buffer(part.positions.size * 4)
+                part.positions.forEach { pos.putFloat(it) }
+                val posAccessor = accessor(pos.array(), 5126, n, "VEC3")
+                accessors.getJSONObject(posAccessor)
+                    .put("min", JSONArray(List(3) { a -> (0 until n).minOf { part.positions[it * 3 + a] }.toDouble() }))
+                    .put("max", JSONArray(List(3) { a -> (0 until n).maxOf { part.positions[it * 3 + a] }.toDouble() }))
+                val nor = buffer(part.normals.size * 4)
+                part.normals.forEach { nor.putFloat(it) }
+                val ids = buffer(n * 8)
+                val weights = buffer(n * 16)
+                for (i in 0 until n) {
+                    ids.putShort(part.joint.toShort()); ids.putShort(0); ids.putShort(0); ids.putShort(0)
+                    weights.putFloat(1f); weights.putFloat(0f); weights.putFloat(0f); weights.putFloat(0f)
+                }
+                val idx = buffer(part.indices.size * 4)
+                part.indices.forEach { idx.putInt(it) }
+                materials.put(
+                    JSONObject().put("name", part.name).put("doubleSided", true).put(
+                        "pbrMetallicRoughness",
+                        JSONObject().put("baseColorFactor", JSONArray(part.color.map { it.toDouble() }))
+                            .put("metallicFactor", 0.0).put("roughnessFactor", part.roughness.toDouble())
+                    )
+                )
+                primitives.put(
+                    JSONObject().put(
+                        "attributes", JSONObject().put("POSITION", posAccessor)
+                            .put("NORMAL", accessor(nor.array(), 5126, n, "VEC3"))
+                            .put("JOINTS_0", accessor(ids.array(), 5123, n, "VEC4"))
+                            .put("WEIGHTS_0", accessor(weights.array(), 5126, n, "VEC4"))
+                    ).put("indices", accessor(idx.array(), 5125, part.indices.size, "SCALAR"))
+                        .put("material", materials.length() - 1).put("mode", 4)
+                )
+            }
+            meshes.put(JSONObject().put("name", "MouthInterior").put("primitives", primitives))
+            nodes.put(JSONObject().put("name", "MouthInterior").put("mesh", meshes.length() - 1).put("skin", 0))
+            json.getJSONArray("scenes").getJSONObject(json.optInt("scene")).getJSONArray("nodes").put(nodes.length() - 1)
         }
 
         if (clips.isNotEmpty()) {

@@ -1,5 +1,9 @@
 package com.rigmaster.app.ui.screens.animate
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
+import android.graphics.Shader
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,7 +50,7 @@ import kotlin.math.sqrt
 fun AnimateScreen(onBack: () -> Unit, onDone: () -> Unit) {
     val geometry = RigSession.geometry
     val joints = RigSession.joints
-    var mesh by remember { mutableStateOf<PreviewMesh?>(null) }
+    var mesh by remember { mutableStateOf<Renderer?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val skeleton = remember(joints) { Skeleton(joints) }
     val body = remember(joints, geometry) { if (geometry == null) emptyList() else BodyClips.build(joints, geometry.hi[1] - geometry.lo[1]) }
@@ -59,13 +63,17 @@ fun AnimateScreen(onBack: () -> Unit, onDone: () -> Unit) {
     var faceView by remember { mutableStateOf(false) }
     var yaw by remember { mutableStateOf(0f) }
     var time by remember { mutableStateOf(0f) }
+    var mouthOn by remember { mutableStateOf(com.rigmaster.app.core.rigging.MouthInterior.enabled) }
 
-    LaunchedEffect(geometry, joints) {
+    LaunchedEffect(geometry, joints, mouthOn) {
         if (geometry == null) return@LaunchedEffect
+        com.rigmaster.app.core.rigging.MouthInterior.enabled = mouthOn
+        mesh = null
         try {
             mesh = withContext(Dispatchers.Default) {
                 val (ids, w) = RigEngine.surfaceWeights(geometry, joints)
-                PreviewMesh.build(geometry, ids, w)
+                val built = PreviewMesh.build(geometry, joints, ids, w)
+                Renderer(built, decodeTextures(built))
             }
         } catch (e: Exception) {
             error = e.message ?: "Could not prepare the preview."
@@ -93,7 +101,7 @@ fun AnimateScreen(onBack: () -> Unit, onDone: () -> Unit) {
             ) {
                 val m = mesh
                 if (geometry != null && m != null) {
-                    val renderer = remember(m) { Renderer(m) }
+                    val renderer = m
                     Canvas(Modifier.fillMaxSize()) {
                         val clips = ArrayList<AnimClip>()
                         val times = ArrayList<Float>()
@@ -128,8 +136,8 @@ fun AnimateScreen(onBack: () -> Unit, onDone: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Pill(if (playing) "Pause" else "Play", true) { playing = !playing }
                 Pill(if (faceView) "Face view" else "Full body", false) { faceView = !faceView }
-                Text("Drag to turn", color = Muted, fontSize = 12.sp)
-            }
+                Pill(if (mouthOn) "Mouth: on" else "Mouth: off", false) { mouthOn = !mouthOn }
+                            }
         }
         GradientButton("Continue to export", Modifier.padding(16.dp)) { onDone() }
     }
@@ -164,17 +172,24 @@ private fun Pill(text: String, play: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Skins the preview mesh and paints it far to near with simple shading. */
-private class Renderer(val mesh: PreviewMesh) {
-    private val posed = FloatArray(mesh.count * 3)
-    private val sx = FloatArray(mesh.count)
-    private val sy = FloatArray(mesh.count)
-    private val depth = FloatArray(mesh.count)
-    private val triCount = mesh.triangles.size / 3
-    private val keys = LongArray(triCount)
-    private val verts = FloatArray(triCount * 6)
-    private val colours = IntArray(triCount * 3)
-    private val paint = android.graphics.Paint().apply { isAntiAlias = false }
+/** Skins the preview mesh and paints it far to near; textured layers use the model's own picture. */
+private class Renderer(val mesh: PreviewMesh, bitmaps: Map<ByteArray, Bitmap?>) {
+    private class Slot(val layer: PreviewMesh.Layer, val bitmap: Bitmap?) {
+        val n = layer.count
+        val sx = FloatArray(n)
+        val sy = FloatArray(n)
+        val depth = FloatArray(n)
+        val tris = layer.triangles.size / 3
+        val keys = LongArray(tris)
+        val verts = FloatArray(tris * 6)
+        val tex = FloatArray(if (bitmap != null && layer.uv != null) tris * 6 else 0)
+        val colours = IntArray(if (tex.isEmpty()) tris * 3 else 0)
+        val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG).apply {
+            if (bitmap != null) shader = BitmapShader(bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+        }
+    }
+
+    private val slots = mesh.layers.map { Slot(it, it.image?.let { img -> bitmaps[img] }) }
     private val shadow = android.graphics.Paint().apply { color = 0x22061542; isAntiAlias = true }
     private val light = floatArrayOf(0.35f, 0.55f, 0.75f).let { l -> val n = sqrt(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]); floatArrayOf(l[0] / n, l[1] / n, l[2] / n) }
 
@@ -182,7 +197,7 @@ private class Renderer(val mesh: PreviewMesh) {
         canvas: android.graphics.Canvas, w: Float, h: Float, yaw: Float, faceView: Boolean,
         floor: Float, top: Float, joints: List<com.rigmaster.app.core.rigging.Joint>, skeleton: Skeleton
     ) {
-        mesh.skin(skeleton, posed)
+        mesh.skin(skeleton)
         val a = Math.toRadians(yaw.toDouble())
         val s = sin(a).toFloat()
         val c = cos(a).toFloat()
@@ -200,55 +215,86 @@ private class Renderer(val mesh: PreviewMesh) {
             centreX = joints.firstOrNull { it.name == "Hips" }?.x ?: 0f
             scale = min(w / (height * 0.9f), h / (height * 1.4f))
         }
-        var minD = Float.MAX_VALUE
-        var maxD = -Float.MAX_VALUE
-        for (i in 0 until mesh.count) {
-            val x = posed[i * 3] - centreX
-            val y = posed[i * 3 + 1]
-            val z = posed[i * 3 + 2]
-            // Seen from the front (+Z), the model's left (+X) is on the left of the screen.
-            sx[i] = w / 2 - (x * c - z * s) * scale
-            sy[i] = h / 2 - (y - centreY) * scale
-            val d = x * s + z * c
-            depth[i] = d
-            minD = min(minD, d); maxD = max(maxD, d)
-        }
-        val range = max(maxD - minD, 1e-6f)
-        val t = mesh.triangles
-        for (k in 0 until triCount) {
-            val d = (depth[t[k * 3]] + depth[t[k * 3 + 1]] + depth[t[k * 3 + 2]]) / 3f
-            keys[k] = (((d - minD) / range * 1_000_000f).toLong() shl 32) or k.toLong()
-        }
-        java.util.Arrays.sort(keys)
-        for (slot in 0 until triCount) {
-            val k = (keys[slot] and 0xFFFFFFFFL).toInt()
-            val a0 = t[k * 3]; val b0 = t[k * 3 + 1]; val c0 = t[k * 3 + 2]
-            val ux = posed[b0 * 3] - posed[a0 * 3]; val uy = posed[b0 * 3 + 1] - posed[a0 * 3 + 1]; val uz = posed[b0 * 3 + 2] - posed[a0 * 3 + 2]
-            val vx = posed[c0 * 3] - posed[a0 * 3]; val vy = posed[c0 * 3 + 1] - posed[a0 * 3 + 1]; val vz = posed[c0 * 3 + 2] - posed[a0 * 3 + 2]
-            var nx = uy * vz - uz * vy; var ny = uz * vx - ux * vz; var nz = ux * vy - uy * vx
-            val len = sqrt(nx * nx + ny * ny + nz * nz)
-            val shade = if (len < 1e-12f) 0.8f else {
-                nx /= len; ny /= len; nz /= len
-                0.55f + 0.45f * kotlin.math.abs(nx * light[0] + ny * light[1] + nz * light[2])
-            }
-            val corners = intArrayOf(a0, b0, c0)
-            for (m in 0..2) {
-                val v = corners[m]
-                verts[(slot * 3 + m) * 2] = sx[v]
-                verts[(slot * 3 + m) * 2 + 1] = sy[v]
-                val col = mesh.colors[v]
-                val r = ((col shr 16 and 255) * shade).toInt()
-                val g = ((col shr 8 and 255) * shade).toInt()
-                val b = ((col and 255) * shade).toInt()
-                colours[slot * 3 + m] = (255 shl 24) or (r shl 16) or (g shl 8) or b
-            }
-        }
         if (!faceView) {
             val gy = h / 2 - (floor - centreY) * scale
             canvas.drawOval(w / 2 - height * scale * 0.22f, gy - 8f, w / 2 + height * scale * 0.22f, gy + 8f, shadow)
         }
-        canvas.drawVertices(
-            android.graphics.Canvas.VertexMode.TRIANGLES, triCount * 6, verts, 0, null, 0, colours, 0, null, 0, 0, paint
-        )
+        for (slot in slots) {
+            val posed = slot.layer.posed
+            var minD = Float.MAX_VALUE
+            var maxD = -Float.MAX_VALUE
+            for (i in 0 until slot.n) {
+                val x = posed[i * 3] - centreX
+                val y = posed[i * 3 + 1]
+                val z = posed[i * 3 + 2]
+                // Seen from the front (+Z), the model's left (+X) is on the left of the screen.
+                slot.sx[i] = w / 2 - (x * c - z * s) * scale
+                slot.sy[i] = h / 2 - (y - centreY) * scale
+                val d = x * s + z * c
+                slot.depth[i] = d
+                minD = min(minD, d); maxD = max(maxD, d)
+            }
+            val range = max(maxD - minD, 1e-6f)
+            val t = slot.layer.triangles
+            for (k in 0 until slot.tris) {
+                val d = (slot.depth[t[k * 3]] + slot.depth[t[k * 3 + 1]] + slot.depth[t[k * 3 + 2]]) / 3f
+                slot.keys[k] = (((d - minD) / range * 1_000_000f).toLong() shl 32) or k.toLong()
+            }
+            java.util.Arrays.sort(slot.keys)
+            val textured = slot.tex.isNotEmpty()
+            val bw = slot.bitmap?.width ?: 1
+            val bh = slot.bitmap?.height ?: 1
+            val uv = slot.layer.uv
+            for (n in 0 until slot.tris) {
+                val k = (slot.keys[n] and 0xFFFFFFFFL).toInt()
+                for (m in 0..2) {
+                    val v = t[k * 3 + m]
+                    slot.verts[(n * 3 + m) * 2] = slot.sx[v]
+                    slot.verts[(n * 3 + m) * 2 + 1] = slot.sy[v]
+                    if (textured && uv != null) {
+                        slot.tex[(n * 3 + m) * 2] = uv[v * 2] * bw
+                        slot.tex[(n * 3 + m) * 2 + 1] = uv[v * 2 + 1] * bh
+                    }
+                }
+                if (!textured) {
+                    val a0 = t[k * 3]; val b0 = t[k * 3 + 1]; val c0 = t[k * 3 + 2]
+                    val ux = posed[b0 * 3] - posed[a0 * 3]; val uy = posed[b0 * 3 + 1] - posed[a0 * 3 + 1]; val uz = posed[b0 * 3 + 2] - posed[a0 * 3 + 2]
+                    val vx = posed[c0 * 3] - posed[a0 * 3]; val vy = posed[c0 * 3 + 1] - posed[a0 * 3 + 1]; val vz = posed[c0 * 3 + 2] - posed[a0 * 3 + 2]
+                    var nx = uy * vz - uz * vy; var ny = uz * vx - ux * vz; var nz = ux * vy - uy * vx
+                    val len = sqrt(nx * nx + ny * ny + nz * nz)
+                    val shade = if (len < 1e-12f) 0.8f else {
+                        nx /= len; ny /= len; nz /= len
+                        0.55f + 0.45f * kotlin.math.abs(nx * light[0] + ny * light[1] + nz * light[2])
+                    }
+                    for (m in 0..2) {
+                        val v = t[k * 3 + m]
+                        val col = slot.layer.colors?.get(v) ?: slot.layer.fill
+                        slot.colours[n * 3 + m] = (255 shl 24) or (((col shr 16 and 255) * shade).toInt() shl 16) or
+                            (((col shr 8 and 255) * shade).toInt() shl 8) or ((col and 255) * shade).toInt()
+                    }
+                }
+            }
+            canvas.drawVertices(
+                android.graphics.Canvas.VertexMode.TRIANGLES, slot.tris * 6, slot.verts, 0,
+                if (textured) slot.tex else null, 0, if (textured) null else slot.colours, 0, null, 0, 0, slot.paint
+            )
+        }
     }
+}
+
+/** Decodes each distinct texture once, at most 2048 pixels on the long side. */
+private fun decodeTextures(mesh: PreviewMesh): Map<ByteArray, Bitmap?> {
+    val out = HashMap<ByteArray, Bitmap?>()
+    for (layer in mesh.layers) {
+        val img = layer.image ?: continue
+        if (out.containsKey(img)) continue
+        out[img] = try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(img, 0, img.size, bounds)
+            var step = 1
+            while (max(bounds.outWidth, bounds.outHeight) / step > 2048) step *= 2
+            BitmapFactory.decodeByteArray(img, 0, img.size, BitmapFactory.Options().apply { inSampleSize = step })
+        } catch (e: Exception) { null }
+    }
+    return out
 }

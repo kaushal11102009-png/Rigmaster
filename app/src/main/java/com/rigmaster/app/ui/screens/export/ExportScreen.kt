@@ -40,9 +40,11 @@ fun ExportScreen(onBack: () -> Unit, onNewModel: () -> Unit) {
     var withFace by remember { mutableStateOf(true) }
     val hasBody = BodyClips.available(RigSession.joints)
     var withBody by remember { mutableStateOf(true) }
+    var withMouth by remember { mutableStateOf(com.rigmaster.app.core.rigging.MouthInterior.enabled) }
     var clipCount by remember { mutableStateOf(0) }
 
-    LaunchedEffect(geometry, withFace, withBody) {
+    LaunchedEffect(geometry, withFace, withBody, withMouth) {
+        com.rigmaster.app.core.rigging.MouthInterior.enabled = withMouth
         if (geometry == null) return@LaunchedEffect
         file = null
         try {
@@ -101,6 +103,10 @@ fun ExportScreen(onBack: () -> Unit, onNewModel: () -> Unit) {
             if (hasFace) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(withFace, { withFace = it })
                 Text("Add face animations (smile, laugh, speak, blink, ...)", color = Navy, fontSize = 13.sp)
+            }
+            if (hasFace) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(withMouth, { withMouth = it })
+                Text("Add mouth inside (lip slit, teeth, tongue)", color = Navy, fontSize = 13.sp)
             }
             if (hasBody) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(withBody, { withBody = it })

@@ -31,12 +31,11 @@ class BodyAnimationTest {
     fun restPoseKeepsThePreviewWhereTheModelIs() {
         val (g, joints) = rigged()
         val (ids, w) = RigEngine.surfaceWeights(g, joints)
-        val mesh = PreviewMesh.build(g, ids, w)
+        val mesh = PreviewMesh.build(g, joints, ids, w)
         val sk = Skeleton(joints)
         sk.pose(emptyList(), emptyList())
-        val out = FloatArray(mesh.count * 3)
-        mesh.skin(sk, out)
-        for (i in out.indices) assertEquals(mesh.rest[i], out[i], 1e-3f)
+        mesh.skin(sk)
+        for (l in mesh.layers) for (i in l.posed.indices) assertEquals(l.rest[i], l.posed[i], 1e-3f)
     }
 
     @Test
@@ -44,18 +43,42 @@ class BodyAnimationTest {
         val (g, joints) = rigged()
         val walk = BodyClips.build(joints, g.hi[1] - g.lo[1]).first { it.name == "Walk" }
         val (ids, w) = RigEngine.surfaceWeights(g, joints)
-        val mesh = PreviewMesh.build(g, ids, w)
+        val mesh = PreviewMesh.build(g, joints, ids, w)
         val sk = Skeleton(joints)
-        val a = FloatArray(mesh.count * 3)
-        val b = FloatArray(mesh.count * 3)
-        val c = FloatArray(mesh.count * 3)
-        sk.pose(listOf(walk), listOf(0f)); mesh.skin(sk, a)
-        sk.pose(listOf(walk), listOf(walk.seconds / 4)); mesh.skin(sk, b)
-        sk.pose(listOf(walk), listOf(walk.seconds)); mesh.skin(sk, c)
+        sk.pose(listOf(walk), listOf(0f)); mesh.skin(sk); val a = mesh.layers.flatMap { it.posed.toList() }.toFloatArray()
+        sk.pose(listOf(walk), listOf(walk.seconds / 4)); mesh.skin(sk); val b = mesh.layers.flatMap { it.posed.toList() }.toFloatArray()
+        sk.pose(listOf(walk), listOf(walk.seconds)); mesh.skin(sk); val c = mesh.layers.flatMap { it.posed.toList() }.toFloatArray()
         var moved = 0f
         var loopGap = 0f
         for (i in a.indices) { moved = maxOf(moved, Math.abs(a[i] - b[i])); loopGap = maxOf(loopGap, Math.abs(a[i] - c[i])) }
         assertTrue("legs should move, moved=$moved", moved > (g.hi[1] - g.lo[1]) * 0.03f)
         assertTrue("walk should loop, gap=$loopGap", loopGap < (g.hi[1] - g.lo[1]) * 0.01f)
+    }
+
+    @Test
+    fun exportKeepsEveryAccessorInsideTheBuffer() {
+        val (g, joints) = rigged()
+        val out = RigEngine.export(g, joints, BodyClips.build(joints, g.hi[1] - g.lo[1]))
+        val buf = java.nio.ByteBuffer.wrap(out).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        val jsonLen = buf.getInt(12)
+        val json = org.json.JSONObject(String(out, 20, jsonLen))
+        val binLen = buf.getInt(20 + jsonLen)
+        val views = json.getJSONArray("bufferViews")
+        for (i in 0 until views.length()) {
+            val v = views.getJSONObject(i)
+            assertTrue("view $i", v.optInt("byteOffset") + v.getInt("byteLength") <= binLen)
+        }
+        val accessors = json.getJSONArray("accessors")
+        val meshes = json.getJSONArray("meshes")
+        for (m in 0 until meshes.length()) {
+            val prims = meshes.getJSONObject(m).getJSONArray("primitives")
+            for (p in 0 until prims.length()) {
+                val prim = prims.getJSONObject(p)
+                val attrs = prim.getJSONObject("attributes")
+                for (k in attrs.keys()) assertTrue(attrs.getInt(k) < accessors.length())
+                if (prim.has("indices")) assertTrue(prim.getInt("indices") < accessors.length())
+                if (prim.has("material")) assertTrue(prim.getInt("material") < json.getJSONArray("materials").length())
+            }
+        }
     }
 }

@@ -58,19 +58,20 @@ class Expression(val name: String, val emoji: String, val jawDegrees: Float, val
             )),
             Expression("Happy", "😄", 5f, listOf(
                 Move("MouthCorner", 0.03f, 0.026f), Move("Cheek", 0.006f, 0.02f), Move("EyelidLower", 0f, 0.014f),
-                Move("Brow", 0f, 0.012f), Move("UpperLip", 0f, 0.006f)
+                Move("Brow", 0f, 0.012f), Move("UpperLip", 0f, 0.006f), Move("Ear", 0.002f, 0.012f)
             )),
             Expression("Sad", "😞", 0f, listOf(
                 Move("MouthCorner", -0.004f, -0.024f), Move("BrowInner", 0.004f, 0.03f), Move("BrowMid", 0f, 0.012f),
-                Move("BrowOuter", 0f, -0.012f), Move("EyelidUpper", 0f, -0.012f), Move("LowerLip", 0f, -0.006f)
+                Move("BrowOuter", 0f, -0.012f), Move("EyelidUpper", 0f, -0.012f), Move("LowerLip", 0f, -0.006f), Move("Ear", 0f, -0.016f)
             )),
             Expression("Angry", "😠", 0f, listOf(
                 Move("BrowInner", -0.012f, -0.03f), Move("BrowMid", 0f, -0.016f), Move("BrowOuter", 0f, 0.008f),
-                Move("EyelidUpper", 0f, -0.016f), Move("MouthCorner", -0.004f, -0.012f), Move("NoseWing", 0f, 0.008f)
+                Move("EyelidUpper", 0f, -0.016f), Move("MouthCorner", -0.004f, -0.012f), Move("NoseWing", 0f, 0.008f),
+                Move("Ear", -0.004f, -0.006f, -0.014f)
             )),
             Expression("Surprised", "😮", 14f, listOf(
                 Move("Brow", 0f, 0.04f), Move("EyelidUpper", 0f, 0.022f), Move("EyelidLower", 0f, -0.01f),
-                Move("MouthCorner", -0.008f, 0f)
+                Move("MouthCorner", -0.008f, 0f), Move("Ear", 0.008f, 0.018f, 0.006f)
             )),
             Expression("Wink", "😉", 0f, listOf(
                 Move("EyelidUpper", 0f, -0.046f, 0f, 1), Move("EyelidLower", 0f, 0.03f, 0f, 1),
@@ -84,7 +85,7 @@ class Expression(val name: String, val emoji: String, val jawDegrees: Float, val
             )),
             Expression("Laugh", "😆", 17f, listOf(
                 Move("MouthCorner", 0.03f, 0.028f), Move("Cheek", 0.006f, 0.022f), Move("EyelidLower", 0f, 0.02f),
-                Move("EyelidUpper", 0f, -0.01f), Move("Brow", 0f, 0.008f)
+                Move("EyelidUpper", 0f, -0.01f), Move("Brow", 0f, 0.008f), Move("Ear", 0.003f, 0.016f)
             ))
         )
     }
