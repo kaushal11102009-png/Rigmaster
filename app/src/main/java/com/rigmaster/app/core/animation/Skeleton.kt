@@ -202,6 +202,8 @@ class PreviewMesh(val layers: List<Layer>) {
                 }
                 val key = HashMap<Pair<Long, Int>, Int>(8192)
                 val cluster = IntArray(n)
+                val cellOf = LongArray(n)
+                val cellSum = HashMap<Long, FloatArray>()   // x y z count, over every vertex of a cell, whatever its island
                 val sum = ArrayList<FloatArray>()   // x y z u v r g b count
                 val gone = plan?.removed?.getOrNull(k)?.takeIf { it.size == m.indices.size / 3 }
                 for (v in 0 until n) {
@@ -214,6 +216,9 @@ class PreviewMesh(val layers: List<Layer>) {
                     if (plan != null && plan.near(m.positions[v * 3], m.positions[v * 3 + 1], m.positions[v * 3 + 2])) packed = -1L - v
                     val id = key.getOrPut(packed to island) { sum.add(FloatArray(9)); sum.size - 1 }
                     cluster[v] = id
+                    cellOf[v] = packed
+                    val cs = cellSum.getOrPut(packed) { FloatArray(4) }
+                    cs[0] += m.positions[v * 3]; cs[1] += m.positions[v * 3 + 1]; cs[2] += m.positions[v * 3 + 2]; cs[3] += 1f
                     val s = sum[id]
                     s[0] += m.positions[v * 3]; s[1] += m.positions[v * 3 + 1]; s[2] += m.positions[v * 3 + 2]
                     if (uvs != null) { s[3] += uvs[v * 2]; s[4] += uvs[v * 2 + 1] }
@@ -222,14 +227,20 @@ class PreviewMesh(val layers: List<Layer>) {
                     s[8] += 1f
                 }
                 val count = sum.size
+                // Pieces of texture that meet at a seam must share their corner positions exactly, otherwise
+                // cracks open between them. So a corner is placed at the mean of its whole cell, whatever the
+                // piece, and takes the skin weights of the vertex nearest to that mean.
+                val cellRep = HashMap<Long, Int>()
+                val cellRepD = HashMap<Long, Float>()
                 val best = IntArray(count) { -1 }
                 val bestD = FloatArray(count) { Float.MAX_VALUE }
                 for (v in 0 until n) {
-                    val s = sum[cluster[v]]
-                    val dx = m.positions[v * 3] - s[0] / s[8]
-                    val dy = m.positions[v * 3 + 1] - s[1] / s[8]
-                    val dz = m.positions[v * 3 + 2] - s[2] / s[8]
+                    val cs = cellSum[cellOf[v]]!!
+                    val dx = m.positions[v * 3] - cs[0] / cs[3]
+                    val dy = m.positions[v * 3 + 1] - cs[1] / cs[3]
+                    val dz = m.positions[v * 3 + 2] - cs[2] / cs[3]
                     val d = dx * dx + dy * dy + dz * dz
+                    if (d < (cellRepD[cellOf[v]] ?: Float.MAX_VALUE)) { cellRepD[cellOf[v]] = d; cellRep[cellOf[v]] = v }
                     if (d < bestD[cluster[v]]) { bestD[cluster[v]] = d; best[cluster[v]] = v }
                 }
                 val rest = FloatArray(count * 3)
@@ -240,8 +251,9 @@ class PreviewMesh(val layers: List<Layer>) {
                 for (c in 0 until count) {
                     val s = sum[c]
                     val rep = best[c]
-                    rest[c * 3] = m.positions[rep * 3]; rest[c * 3 + 1] = m.positions[rep * 3 + 1]; rest[c * 3 + 2] = m.positions[rep * 3 + 2]
-                    val src = map[rep]
+                    val cs = cellSum[cellOf[rep]]!!
+                    rest[c * 3] = cs[0] / cs[3]; rest[c * 3 + 1] = cs[1] / cs[3]; rest[c * 3 + 2] = cs[2] / cs[3]
+                    val src = map[cellRep[cellOf[rep]]!!]
                     for (j in 0..3) { pid[c * 4 + j] = ids[src * 4 + j]; pw[c * 4 + j] = weights[src * 4 + j] }
                     if (uv != null) { uv[c * 2] = uvs!![rep * 2]; uv[c * 2 + 1] = uvs[rep * 2 + 1] }
                     col[c] = (255 shl 24) or ((s[5] / s[8]).toInt() shl 16) or ((s[6] / s[8]).toInt() shl 8) or (s[7] / s[8]).toInt()

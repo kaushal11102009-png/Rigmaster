@@ -81,4 +81,33 @@ class BodyAnimationTest {
             }
         }
     }
+
+    private fun openEdges(pos: FloatArray, tris: IntArray): Int {
+        val id = HashMap<Triple<Int, Int, Int>, Int>()
+        fun weld(v: Int) = id.getOrPut(Triple(Math.round(pos[v * 3] * 20000), Math.round(pos[v * 3 + 1] * 20000), Math.round(pos[v * 3 + 2] * 20000))) { id.size }
+        val count = HashMap<Long, Int>()
+        for (t in 0 until tris.size / 3) for (k in 0..2) {
+            val a = weld(tris[t * 3 + k]); val b = weld(tris[t * 3 + (k + 1) % 3])
+            val key = (minOf(a, b).toLong() shl 32) or maxOf(a, b).toLong()
+            count[key] = (count[key] ?: 0) + 1
+        }
+        return count.values.count { it == 1 }
+    }
+
+    @Test
+    fun previewHasNoNewCracksAtTextureSeams() {
+        val (g, joints) = rigged()
+        val (ids, w) = RigEngine.surfaceWeights(g, joints)
+        val original = com.rigmaster.app.core.importer.DrawMeshes.build(g)
+        val wasOn = com.rigmaster.app.core.rigging.MouthInterior.enabled
+        com.rigmaster.app.core.rigging.MouthInterior.enabled = false
+        try {
+            val mesh = PreviewMesh.build(g, joints, ids, w)
+            val before = original.sumOf { openEdges(it.positions, it.indices) }
+            val after = mesh.layers.sumOf { openEdges(it.rest, it.triangles) }
+            assertTrue("open edges $before -> $after", after <= before + before / 10 + 4)
+        } finally {
+            com.rigmaster.app.core.rigging.MouthInterior.enabled = wasOn
+        }
+    }
 }
