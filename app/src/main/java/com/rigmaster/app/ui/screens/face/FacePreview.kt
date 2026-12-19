@@ -34,7 +34,7 @@ class FacePreview(g: Geometry, joints: List<Joint>) {
 
     init {
         val tip = joints.first { it.name == "JawTip" }
-        val bottom = tip.y - (g.hi[1] - tip.y) * 0.06f
+        val bottom = tip.y - (g.hi[1] - tip.y) * 0.03f
         headHeight = g.hi[1] - bottom
         centreX = tip.x
         centreY = (g.hi[1] + bottom) / 2

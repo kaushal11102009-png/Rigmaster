@@ -90,7 +90,9 @@ class FaceFit(
         // Mouth, nose and jaw are placed from the measured chin-to-eye distance, because the top of the
         // head (hair) makes the whole head height unreliable.
         val e0 = max(eyeY - chin, h * 0.2f)
-        val mouthY = chin + e0 * 0.36f
+        val mouthY = mouthFromColours(region, zc, w, e0) ?: (chin + e0 * 0.3f).also {
+            warnings.add("The mouth was placed by head proportions. Check the mouth joints.")
+        }
         val noseY = chin + e0 * 0.58f
         val hinge = add("Jaw", head, cx, chin + e0 * 0.62f, zc - w * 0.02f, h * 0.3f)
         add("JawTip", hinge, cx, chin + h * 0.03f, front(cx, chin + h * 0.06f) - h * 0.02f, 0f)
@@ -118,6 +120,48 @@ class FaceFit(
         surfaceBone("Nose", head, cx, noseY, h * 0.06f, 0.0f)
         surfaceBone("UpperLip", head, cx, mouthY + e0 * 0.04f, h * 0.05f)
         add("LowerLip", jointIndex(joints, "Jaw"), cx, mouthY - e0 * 0.05f, front(cx, mouthY - e0 * 0.05f) - h * 0.012f, h * 0.05f)
+    }
+
+    /**
+     * The mouth is the row of the centre strip of the face whose colour differs most from the skin.
+     * Only rows between the chin and the nose are searched. Returns null when no row stands out.
+     */
+    private fun mouthFromColours(region: List<Int>, zc: Float, w: Float, e0: Float): Float? {
+        val c = colors ?: return null
+        val lo = chin + e0 * 0.08f
+        val hi = chin + e0 * 0.5f
+        val strip = region.filter {
+            abs(surface.x(it) - cx) < w * 0.1f && surface.z(it) > zc && surface.y(it) in lo..hi
+        }
+        if (strip.size < 40) return null
+        // Skin colour comes from the cheeks, because the strip itself is mostly mouth.
+        val cheeks = region.filter {
+            val dx = abs(surface.x(it) - cx)
+            dx > w * 0.18f && dx < w * 0.32f && surface.z(it) > zc && surface.y(it) in lo..hi
+        }
+        if (cheeks.size < 40) return null
+        fun channel(shift: Int) = cheeks.map { (c[it] shr shift) and 255 }.sorted()[cheeks.size / 2]
+        val sr = channel(16); val sg = channel(8); val sb = channel(0)
+        val bins = 14
+        val sum = FloatArray(bins)
+        val count = IntArray(bins)
+        val step = (hi - lo) / bins
+        for (i in strip) {
+            val k = ((surface.y(i) - lo) / step).toInt().coerceIn(0, bins - 1)
+            val d = abs(((c[i] shr 16) and 255) - sr) + abs(((c[i] shr 8) and 255) - sg) + abs((c[i] and 255) - sb)
+            sum[k] += d.toFloat(); count[k]++
+        }
+        var best = -1
+        var bestScore = 0f
+        for (k in 0 until bins) {
+            if (count[k] < 6) continue
+            // Average with the neighbours so a single dark speck does not win.
+            var a = 0f; var n = 0
+            for (j in (k - 1)..(k + 1)) if (j in 0 until bins) { a += sum[j]; n += count[j] }
+            val score = a / n
+            if (score > bestScore) { bestScore = score; best = k }
+        }
+        return if (best >= 0 && bestScore > 30f) lo + step * (best + 0.5f) else null
     }
 
     private fun jointIndex(joints: List<Joint>, name: String) = joints.indexOfFirst { it.name == name }
