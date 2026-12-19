@@ -50,7 +50,7 @@ import kotlin.math.sqrt
 fun AnimateScreen(onBack: () -> Unit, onDone: () -> Unit) {
     val geometry = RigSession.geometry
     val joints = RigSession.joints
-    var mesh by remember { mutableStateOf<Renderer?>(null) }
+    var mesh by remember { mutableStateOf<Previews?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val skeleton = remember(joints) { Skeleton(joints) }
     val body = remember(joints, geometry) { if (geometry == null) emptyList() else BodyClips.build(joints, geometry.hi[1] - geometry.lo[1]) }
@@ -73,7 +73,10 @@ fun AnimateScreen(onBack: () -> Unit, onDone: () -> Unit) {
             mesh = withContext(Dispatchers.Default) {
                 val (ids, w) = RigEngine.surfaceWeights(geometry, joints)
                 val built = PreviewMesh.build(geometry, joints, ids, w)
-                Renderer(built, decodeTextures(built))
+                // Face view shows only the head, so it can afford a much finer copy of it (sharper painted detail).
+                val faceBuilt = PreviewMesh.build(geometry, joints, ids, w, maxTriangles = 80_000, headDetail = 0.65f, headOnly = true)
+                val pictures = decodeTextures(built)
+                Previews(Renderer(built, pictures), Renderer(faceBuilt, pictures))
             }
         } catch (e: Exception) {
             error = e.message ?: "Could not prepare the preview."
@@ -101,7 +104,6 @@ fun AnimateScreen(onBack: () -> Unit, onDone: () -> Unit) {
             ) {
                 val m = mesh
                 if (geometry != null && m != null) {
-                    val renderer = m
                     Canvas(Modifier.fillMaxSize()) {
                         val clips = ArrayList<AnimClip>()
                         val times = ArrayList<Float>()
@@ -109,7 +111,7 @@ fun AnimateScreen(onBack: () -> Unit, onDone: () -> Unit) {
                         face.getOrNull(facePick)?.let { clips.add(it); times.add(time) }
                         skeleton.pose(clips, times)
                         drawIntoCanvas { c ->
-                            renderer.draw(c.nativeCanvas, size.width, size.height, yaw, faceView, geometry.lo[1], geometry.hi[1], joints, skeleton)
+                            (if (faceView) m.face else m.body).draw(c.nativeCanvas, size.width, size.height, yaw, faceView, geometry.lo[1], geometry.hi[1], joints, skeleton)
                         }
                     }
                 } else if (error != null) {
@@ -171,6 +173,8 @@ private fun Pill(text: String, play: Boolean, onClick: () -> Unit) {
         Text(text, color = Navy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }
 }
+
+private class Previews(val body: Renderer, val face: Renderer)
 
 /** Skins the preview mesh and paints it far to near; textured layers use the model's own picture. */
 private class Renderer(val mesh: PreviewMesh, bitmaps: Map<ByteArray, Bitmap?>) {

@@ -153,16 +153,18 @@ class PreviewMesh(val layers: List<Layer>) {
     companion object {
         private const val FALLBACK = 0xFFA9BCDD.toInt()
 
-        fun build(g: Geometry, joints: List<Joint>, ids: ShortArray, weights: FloatArray, maxTriangles: Int = 40_000): PreviewMesh {
+        fun build(g: Geometry, joints: List<Joint>, ids: ShortArray, weights: FloatArray, maxTriangles: Int = 40_000, headDetail: Float = 1f, headOnly: Boolean = false): PreviewMesh {
             val meshes = com.rigmaster.app.core.importer.DrawMeshes.build(g)
             require(meshes.size == g.surface.pointOf.size) { "The model could not be prepared for preview." }
             val plan = com.rigmaster.app.core.rigging.MouthInterior.plan(g, joints)
+            // The face carries the painted detail, so from the neck up vertices are merged much less.
+            val headY = joints.firstOrNull { it.name == "Head" }?.let { it.y - (g.hi[1] - g.lo[1]) * 0.03f } ?: Float.MAX_VALUE
             var across = 150
-            var result = layers(g, meshes, ids, weights, across, plan)
+            var result = layers(g, meshes, ids, weights, across, plan, headY, headDetail, headOnly)
             var tries = 0
             while (result.sumOf { it.triangles.size / 3 } > maxTriangles && tries < 8) {
                 across = (across * 0.82f).toInt().coerceAtLeast(30)
-                result = layers(g, meshes, ids, weights, across, plan)
+                result = layers(g, meshes, ids, weights, across, plan, headY, headDetail, headOnly)
                 tries++
             }
             // The mouth interior is drawn first, so the face skin covers it except at the slit.
@@ -180,7 +182,8 @@ class PreviewMesh(val layers: List<Layer>) {
 
         private fun layers(
             g: Geometry, meshes: List<com.rigmaster.app.core.importer.DrawMesh>,
-            ids: ShortArray, weights: FloatArray, across: Int, plan: com.rigmaster.app.core.rigging.MouthPlan?
+            ids: ShortArray, weights: FloatArray, across: Int, plan: com.rigmaster.app.core.rigging.MouthPlan?,
+            headY: Float, headDetail: Float, headOnly: Boolean
         ): List<Layer> {
             val surface = g.surface
             val cell = max(g.hi[0] - g.lo[0], max(g.hi[1] - g.lo[1], g.hi[2] - g.lo[2])) / across
@@ -207,10 +210,12 @@ class PreviewMesh(val layers: List<Layer>) {
                 val sum = ArrayList<FloatArray>()   // x y z u v r g b count
                 val gone = plan?.removed?.getOrNull(k)?.takeIf { it.size == m.indices.size / 3 }
                 for (v in 0 until n) {
-                    val cx = ((m.positions[v * 3] - g.lo[0]) / cell).toLong()
-                    val cy = ((m.positions[v * 3 + 1] - g.lo[1]) / cell).toLong()
-                    val cz = ((m.positions[v * 3 + 2] - g.lo[2]) / cell).toLong()
+                    val size = if (m.positions[v * 3 + 1] >= headY) cell * headDetail else cell
+                    val cx = ((m.positions[v * 3] - g.lo[0]) / size).toLong()
+                    val cy = ((m.positions[v * 3 + 1] - g.lo[1]) / size).toLong()
+                    val cz = ((m.positions[v * 3 + 2] - g.lo[2]) / size).toLong()
                     var packed = (cx shl 40) or (cy shl 20) or cz
+                    if (size != cell) packed = packed or (1L shl 62)
                     val island = if (uvs != null) find(v) else 0
                     // Around the mouth every vertex stays on its own so the slit is not closed up.
                     if (plan != null && plan.near(m.positions[v * 3], m.positions[v * 3 + 1], m.positions[v * 3 + 2])) packed = -1L - v
@@ -262,6 +267,7 @@ class PreviewMesh(val layers: List<Layer>) {
                 var t = 0
                 while (t + 2 < m.indices.size) {
                     if (gone != null && gone[t / 3]) { t += 3; continue }
+                    if (headOnly && (m.positions[m.indices[t] * 3 + 1] + m.positions[m.indices[t + 1] * 3 + 1] + m.positions[m.indices[t + 2] * 3 + 1]) / 3f < headY) { t += 3; continue }
                     val a = cluster[m.indices[t]]; val b = cluster[m.indices[t + 1]]; val c = cluster[m.indices[t + 2]]
                     if (a != b && b != c && a != c) { tris.add(a); tris.add(b); tris.add(c) }
                     t += 3
