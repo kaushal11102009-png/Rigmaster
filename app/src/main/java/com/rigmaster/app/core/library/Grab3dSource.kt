@@ -46,6 +46,18 @@ object Http {
         }
     }
 
+    /** Same, with extra request headers (an API key). The key is never put in an error message. */
+    fun getText(url: String, headers: Map<String, String>): String {
+        val c = open(url)
+        try {
+            headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
+            val code = c.responseCode
+            if (code == 401 || code == 403) error("The service rejected this key ($code).")
+            if (code !in 200..299) error("Server answered $code.")
+            return c.inputStream.bufferedReader().use { it.readText() }
+        } finally { c.disconnect() }
+    }
+
     fun getText(url: String): String {
         val c = open(url)
         try {

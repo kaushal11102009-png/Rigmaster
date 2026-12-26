@@ -17,7 +17,7 @@ for screen in splash home library viewer type analysis fitting face animate expo
   timeout 30 adb exec-out screencap -p > smoke/$screen.png
 done
 # Pages that need no model.
-for screen in history connect downloads; do
+for screen in history connect downloads keys video jobs; do
   adb shell am force-stop com.optimusx.app
   adb shell am start -n com.optimusx.app/com.rigmaster.app.MainActivity --es testScreen $screen
   sleep 8

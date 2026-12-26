@@ -30,7 +30,7 @@ private fun copy(context: Context, label: String, text: String) {
 }
 
 @Composable
-fun ConnectScreen(onBack: () -> Unit) {
+fun ConnectScreen(onBack: (() -> Unit)? = null, onNav: (String) -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val saved = remember { RelaySettings.load(context) }
@@ -45,13 +45,18 @@ fun ConnectScreen(onBack: () -> Unit) {
     val ready = base != null && RelayUrls.tokenOk(token)
 
     Page {
-        Header("Claude Connection", onBack)
+        Header("MCP Connection", onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Connect an AI", color = Navy, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+            Title("MCP", "Connection")
             Text(
                 "Any AI that supports a custom connector can send this app a video request. The request runs on this phone while the app is open.",
                 color = Muted, fontSize = 14.sp
             )
+            val live = runner.phase == "ok" || runner.phase == "busy"
+            Panel(Modifier.fillMaxWidth()) {
+                Text(if (live) "Connected" else if (runner.phase == "error") "Not reachable" else "Not connected", color = if (live) Color(0xFF2E7D32) else if (runner.phase == "error") Color(0xFFC62828) else Muted, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                Text(runner.message, color = Muted, fontSize = 12.sp)
+            }
             Panel(Modifier.fillMaxWidth()) {
                 Text("1. Relay server", color = Navy, fontWeight = FontWeight.Bold)
                 Text("Deploy the relay folder of the Optimus X repository on Cloudflare (steps in relay/README.md), then paste its address.", color = Muted, fontSize = 12.sp)
@@ -104,8 +109,23 @@ fun ConnectScreen(onBack: () -> Unit) {
                 SelectionContainer { Text(link, color = Blue, fontSize = 12.sp) }
                 OutlinedButton(onClick = { copy(context, "connector", link); copied = "Link copied" }) { Text("Copy link") }
             }
+            Panel(Modifier.fillMaxWidth()) {
+                Text("Tools Claude can use", color = Navy, fontWeight = FontWeight.Bold)
+                listOf(
+                    "request_video" to "Make a rigged, animated video on this phone",
+                    "request_rig" to "Download a model, rig it and save the GLB",
+                    "get_request" to "Check progress or the result of a request",
+                    "list_requests" to "See recent requests",
+                    "cancel_request" to "Stop a request",
+                    "app_status" to "Is the phone app online"
+                ).forEach { (n, d) ->
+                    Text(n, color = Blue, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+                    Text(d, color = Muted, fontSize = 12.sp)
+                }
+            }
             copied?.let { Text(it, color = Color(0xFF2E7D32), fontSize = 12.sp) }
             Spacer(Modifier.height(16.dp))
         }
+        OxNavBar("connect", onNav)
     }
 }

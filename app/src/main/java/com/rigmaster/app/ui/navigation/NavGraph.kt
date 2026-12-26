@@ -11,6 +11,9 @@ import com.rigmaster.app.ui.screens.export.ExportScreen
 import com.rigmaster.app.ui.screens.connect.ConnectScreen
 import com.rigmaster.app.ui.screens.downloads.DownloadsScreen
 import com.rigmaster.app.ui.screens.history.HistoryScreen
+import com.rigmaster.app.ui.screens.keys.KeysScreen
+import com.rigmaster.app.ui.screens.video.VideoScreen
+import com.rigmaster.app.ui.screens.jobs.JobsScreen
 import com.rigmaster.app.ui.screens.home.HomeScreen
 import com.rigmaster.app.ui.screens.library.LibraryScreen
 import com.rigmaster.app.ui.screens.modeltype.ModelTypeScreen
@@ -22,17 +25,24 @@ import com.rigmaster.app.ui.screens.viewer.ViewerScreen
 @Composable
 fun OptimusNavGraph(start: String = "splash") {
     val nav = rememberNavController()
+    val go: (String) -> Unit = { r ->
+        if (r == "home") { if (!nav.popBackStack("home", false)) nav.navigate("home") }
+        else nav.navigate(r) { popUpTo("home"); launchSingleTop = true }
+    }
     NavHost(navController = nav, startDestination = start) {
         composable("splash") {
             SplashScreen(onGetStarted = { nav.navigate("home") { popUpTo("splash") { inclusive = true } } })
         }
         composable("home") {
             HomeScreen(onModelLoaded = { nav.navigate("viewer") }, onOpenLibrary = { nav.navigate("library") },
-                onOpenHistory = { nav.navigate("history") }, onOpenDownloads = { nav.navigate("downloads") }, onOpenConnect = { nav.navigate("connect") })
+                onOpenHistory = { nav.navigate("history") }, onOpenDownloads = { nav.navigate("downloads") }, onOpenConnect = { nav.navigate("connect") }, onNav = go)
         }
         composable("downloads") { DownloadsScreen(onBack = { nav.popBackStack() }, onLoaded = { nav.navigate("viewer") }) }
         composable("history") { HistoryScreen(onBack = { nav.popBackStack() }) }
-        composable("connect") { ConnectScreen(onBack = { nav.popBackStack() }) }
+        composable("connect") { ConnectScreen(onNav = go) }
+        composable("keys") { KeysScreen(onNav = go) }
+        composable("video") { VideoScreen(onNav = go) }
+        composable("jobs") { JobsScreen(onNav = go, onHistory = { nav.navigate("history") }) }
         composable("library") {
             LibraryScreen(onBack = { nav.popBackStack() }, onLoaded = { nav.navigate("viewer") })
         }

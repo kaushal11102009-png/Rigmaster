@@ -46,7 +46,7 @@ private fun remember(context: Context, name: String, uri: Uri) {
 }
 
 @Composable
-fun HomeScreen(onModelLoaded: () -> Unit, onOpenLibrary: () -> Unit = {}, onOpenHistory: () -> Unit = {}, onOpenDownloads: () -> Unit = {}, onOpenConnect: () -> Unit = {}) {
+fun HomeScreen(onModelLoaded: () -> Unit, onOpenLibrary: () -> Unit = {}, onOpenHistory: () -> Unit = {}, onOpenDownloads: () -> Unit = {}, onOpenConnect: () -> Unit = {}, onNav: (String) -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -153,5 +153,6 @@ fun HomeScreen(onModelLoaded: () -> Unit, onOpenLibrary: () -> Unit = {}, onOpen
             }
             Spacer(Modifier.height(16.dp))
         }
+        OxNavBar("home", onNav)
     }
 }

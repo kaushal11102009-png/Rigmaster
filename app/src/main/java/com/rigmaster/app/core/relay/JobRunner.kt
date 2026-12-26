@@ -85,6 +85,7 @@ object JobRunner {
                 val now = System.currentTimeMillis()
                 if (now - lastProgressSent < 3000 && p < 1f) return
                 lastProgressSent = now
+                JobProgress.current.value = hid to p
                 send(JSONObject().put("status", "running").put("progress", p.toDouble()))
             }
             override fun model(n: ModelNote) = HistoryLog.model(hid, n)
@@ -117,6 +118,7 @@ object JobRunner {
         } catch (e: OutOfMemoryError) {
             fail(hid, "The phone ran out of memory for this model or video size. Try a smaller model, 720p or a shorter video.", ::modelsJson) { sendFinal(it) }
         }
+        JobProgress.current.value = null
         state.value = State("ok", "Connected. Waiting for requests from Claude.", System.currentTimeMillis(), null)
     }
 

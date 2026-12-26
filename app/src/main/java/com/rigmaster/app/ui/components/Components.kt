@@ -9,6 +9,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -83,4 +88,48 @@ fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
         modifier.shadow(3.dp, RoundedCornerShape(18.dp)).background(Color.White).padding(14.dp),
         content = content
     )
+}
+
+/** Big page title: the first word dark, the second in blue, like the design mockups. */
+@Composable
+fun Title(first: String, second: String) {
+    Row { 
+        Text("$first ", color = Navy, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+        Text(second, color = Blue, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+@Composable
+fun OxChip(text: String, on: Boolean, onClick: () -> Unit) {
+    Text(
+        text, color = if (on) Color.White else Navy, fontSize = 13.sp, maxLines = 1, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Blue else Color.White)
+            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp)
+    )
+}
+
+/** The five main pages, reached from the bar at the bottom. */
+@Composable
+fun OxNavBar(current: String, onNav: (String) -> Unit) {
+    val items = listOf(
+        Triple("home", "Home", Icons.Filled.Home), Triple("keys", "Keys", Icons.Filled.Key), Triple("connect", "MCP", Icons.Filled.Hub),
+        Triple("video", "Video", Icons.Filled.Videocam), Triple("jobs", "Jobs", Icons.Filled.Work)
+    )
+    Row(
+        Modifier.fillMaxWidth().padding(12.dp, 6.dp).shadow(8.dp, RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp))
+            .background(Color.White).padding(6.dp),
+        horizontalArrangement = Arrangement.SpaceAround
+    ) {
+        items.forEach { (route, label, icon) ->
+            val on = route == current
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).then(if (on) Modifier.background(ButtonBrush) else Modifier)
+                    .clickable { if (!on) onNav(route) }.padding(vertical = 7.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(icon, label, tint = if (on) Color.White else Muted)
+                Text(label, color = if (on) Color.White else Muted, fontSize = 11.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
+            }
+        }
+    }
 }
