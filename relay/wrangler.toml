@@ -1,0 +1,13 @@
+name = "rigmaster-relay"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+# Keep the TOKEN secret/variable you set in the Cloudflare dashboard when this repo deploys.
+keep_vars = true
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub"]
