@@ -67,7 +67,7 @@ class JobRequest(
         }
 
     companion object {
-        val SOURCES = listOf("any", "grab3d", "toxsam")
+        val SOURCES = listOf("any", "grab3d", "mint", "toxsam")
 
         fun parse(job: JSONObject): JobRequest {
             val id = job.optString("id").ifBlank { throw IllegalArgumentException("The request has no id.") }

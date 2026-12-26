@@ -32,7 +32,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk RigMaster-0.1.${{ github.run_number }}.apk
-          gh release create "v0.1.${{ github.run_number }}" RigMaster-0.1.${{ github.run_number }}.apk \
-            --target "$GITHUB_SHA" --title "Rig Master 0.1.${{ github.run_number }}" \
-            --notes "Test build: GLB import, viewer, skeleton fitting, skin weights, rigged GLB export. Uninstall the older build before installing."
+          cp app/build/outputs/apk/debug/app-debug.apk OptimusX-0.1.${{ github.run_number }}.apk
+          gh release create "v0.1.${{ github.run_number }}" OptimusX-0.1.${{ github.run_number }}.apk \
+            --target "$GITHUB_SHA" --title "Optimus X 0.1.${{ github.run_number }}" \
+            --notes "Test build: GLB import, viewer, skeleton fitting, skin weights, rigged GLB export. Fixed signing key: every later build installs over this one. If an older app with another name is installed, remove it once."

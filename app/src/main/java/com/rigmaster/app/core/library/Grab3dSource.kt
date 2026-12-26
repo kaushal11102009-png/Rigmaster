@@ -42,7 +42,7 @@ object Http {
         return (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 20000
             readTimeout = 30000
-            setRequestProperty("User-Agent", "RigMaster/0.1 (Android)")
+            setRequestProperty("User-Agent", "OptimusX/0.1 (Android)")
         }
     }
 
@@ -117,11 +117,16 @@ object LibraryDownloader {
 
     fun download(context: Context, m: LibraryModel, progress: (Float) -> Unit): File {
         val target = fileFor(context, m)
-        if (target.exists() && isGlb(target)) return target
+        if (target.exists() && isGlb(target)) { record(context, m, target); return target }
         target.delete()
         Http.download(m.glbUrl, target, LIMIT, progress)
         if (!isGlb(target)) { target.delete(); error("The downloaded file is not a valid GLB.") }
+        record(context, m, target)
         return target
+    }
+
+    private fun record(context: Context, m: LibraryModel, f: File) = runCatching {
+        DownloadIndex.record(context.filesDir, DownloadedModel(m.source, m.id, m.name, f.name, f.length(), m.triangles, m.thumbnailUrl, System.currentTimeMillis()))
     }
 
     fun isGlb(f: File): Boolean = f.length() > 20 && f.inputStream().use { s ->

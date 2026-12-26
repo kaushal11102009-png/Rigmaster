@@ -14,7 +14,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const parts = url.pathname.split("/").filter(Boolean);
-    if (parts.length === 0) return new Response("Rig Master relay is running.", { headers: { "content-type": "text/plain" } });
+    if (parts.length === 0) return new Response("Optimus X relay is running.", { headers: { "content-type": "text/plain" } });
     const token = env.TOKEN;
     if (typeof token !== "string" || token.length < 24) return json({ error: "The TOKEN secret is not set (at least 24 characters)." }, 500);
     if (parts.length < 2 || !same(parts[1], token)) return json({ error: "Not found" }, 404);

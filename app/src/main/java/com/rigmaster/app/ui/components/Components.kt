@@ -45,12 +45,12 @@ fun Header(subtitle: String, onBack: (() -> Unit)? = null) {
             ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Navy) }
             Spacer(Modifier.width(12.dp))
         }
-        Image(painterResource(R.drawable.logo), null, Modifier.size(46.dp))
+        Image(painterResource(R.drawable.ox_logo), "Optimus X", Modifier.width(72.dp))
         Spacer(Modifier.width(10.dp))
         Column {
             Row {
-                Text("RIG ", color = Navy, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                Text("MASTER", color = Blue, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                Text("OPTIMUS ", color = Navy, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                Text("X", color = Blue, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
             }
             Text(subtitle.uppercase(), color = Muted, fontSize = 10.sp, letterSpacing = 3.sp)
         }

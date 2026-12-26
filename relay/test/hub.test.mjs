@@ -37,11 +37,11 @@ test("full life of a video request", async () => {
   assert.equal((await h.status()).phone_online, true);
   let u = await h.update({ id: job.id, status: "running", step: "Downloaded", progress: 0.3, models: [{ name: "Boy", source: "Grab3D", id: "x", license: "CC0", downloaded: true, rigged: false }] });
   assert.equal(u.cancel, false);
-  await h.update({ id: job.id, status: "done", result: { video: { where: "Movies/RigMaster/a.mp4" } } });
+  await h.update({ id: job.id, status: "done", result: { video: { where: "Movies/OptimusX/a.mp4" } } });
   const got = text(await call(h, "get_request", { id: job.id }));
   assert.equal(got.status, "done");
   assert.equal(got.progress, 1);
-  assert.equal(got.result.video.where, "Movies/RigMaster/a.mp4");
+  assert.equal(got.result.video.where, "Movies/OptimusX/a.mp4");
   assert.equal(got.models[0].name, "Boy");
   const late = await h.update({ id: job.id, status: "failed", error: "x" });
   assert.equal(late.ignored, true);

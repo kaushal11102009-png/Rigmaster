@@ -1,4 +1,4 @@
-// Rig Master relay: the logic only (no Cloudflare imports), so it can be tested with plain Node.
+// Optimus X relay: the logic only (no Cloudflare imports), so it can be tested with plain Node.
 // Claude -> MCP tools -> a queue of requests -> the phone app polls, works, and reports back.
 
 export const ANIMATIONS = ["Idle", "Walk", "Run", "Wave", "Cheer", "Jump", "Backflip"];
@@ -10,7 +10,7 @@ const MODEL_PROPS = {
   model_query: { type: "string", description: "Words to search for in the model libraries, e.g. 'cartoon boy'. Use this OR model_id OR model_url." },
   model_id: { type: "string", description: "Exact model id from a library, if known." },
   model_url: { type: "string", description: "Direct https link to a .glb file." },
-  model_source: { type: "string", enum: ["any", "grab3d", "toxsam"], description: "Which library to search. Default any. Grab3D has the characters; toxsam has mostly props." },
+  model_source: { type: "string", enum: ["any", "grab3d", "mint", "toxsam"], description: "Which library to search. Default any. Grab3D has the characters; mint and toxsam have mostly props and vehicles." },
   model_type: { type: "string", enum: ["human", "animal", "robot"], description: "Rig type. Only human rigs get body animations. Default human." },
 };
 
@@ -18,8 +18,8 @@ export const TOOLS = [
   {
     name: "request_video",
     description:
-      "Ask the Rig Master phone app to make a 3D animation video. The app finds a model, downloads it, rigs it, checks the rig, then records an MP4 on the phone. " +
-      "It is asynchronous and the phone app must be open: call get_request with the returned id until status is done or failed. The video stays on the phone (Movies/RigMaster); you only get its description.",
+      "Ask the Optimus X phone app to make a 3D animation video. The app finds a model, downloads it, rigs it, checks the rig, then records an MP4 on the phone. " +
+      "It is asynchronous and the phone app must be open: call get_request with the returned id until status is done or failed. The video stays on the phone (Movies/OptimusX); you only get its description.",
     inputSchema: {
       type: "object",
       properties: {
@@ -33,14 +33,14 @@ export const TOOLS = [
         background: { type: "string", description: "white, green (chroma key), black, or a colour like #1A2B3C. Default white." },
         view: { type: "string", enum: ["full", "face"], description: "full body or face close-up. Default full." },
         camera: { type: "string", enum: ["fixed", "turntable"], description: "turntable slowly turns the model. Default fixed." },
-        save_rigged_glb: { type: "boolean", description: "Also save the rigged GLB in Download/RigMaster." },
+        save_rigged_glb: { type: "boolean", description: "Also save the rigged GLB in Download/OptimusX." },
       },
       required: ["topic"],
     },
   },
   {
     name: "request_rig",
-    description: "Ask the phone app to download a model and rig it (human rigs get face and body animations in the file), then save the rigged GLB in Download/RigMaster. Asynchronous: poll get_request.",
+    description: "Ask the phone app to download a model and rig it (human rigs get face and body animations in the file), then save the rigged GLB in Download/OptimusX. Asynchronous: poll get_request.",
     inputSchema: { type: "object", properties: { topic: { type: "string", description: "Why this model is needed (shown in History)." }, ...MODEL_PROPS }, required: [] },
   },
   {
@@ -187,7 +187,7 @@ export class HubLogic {
       app_version: a ? a.version : null,
       waiting: jobs.filter((j) => j.status === "pending").length,
       running: jobs.filter((j) => j.status === "running").length,
-      note: online ? "The phone app is online." : "The phone app is not online. Requests wait until the person opens Rig Master.",
+      note: online ? "The phone app is online." : "The phone app is not online. Requests wait until the person opens Optimus X.",
     };
   }
 
@@ -204,7 +204,7 @@ export class HubLogic {
           protocolVersion: SERVER_VERSIONS.includes(want) ? want : SERVER_VERSIONS[0],
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: "rigmaster-relay", version: "1.0.0" },
-          instructions: "Rig Master makes rigged 3D character videos on the owner's phone. Use request_video, then poll get_request. The phone app must be open.",
+          instructions: "Optimus X makes rigged 3D character videos on the owner's phone. Use request_video, then poll get_request. The phone app must be open.",
         });
       }
       case "ping": return ok({});

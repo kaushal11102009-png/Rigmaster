@@ -38,7 +38,7 @@ import kotlinx.coroutines.withContext
 private val thumbs = LruCache<String, ImageBitmap>(80)
 
 @Composable
-private fun Thumb(url: String?, modifier: Modifier) {
+internal fun Thumb(url: String?, modifier: Modifier) {
     val bmp by produceState<ImageBitmap?>(url?.let { thumbs.get(it) }, url) {
         if (url != null && value == null) {
             value = withContext(Dispatchers.IO) {
@@ -73,7 +73,7 @@ private fun sizeText(b: Long) = if (b <= 0) "" else if (b >= 1 shl 20) "%.1f MB"
 fun LibraryScreen(onBack: () -> Unit, onLoaded: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    // 0 = Grab3D, 1 = free CC0 collections, 2 = a pasted link
+    // 0 = Grab3D, 1 = Mint CC0, 2 = free CC0 collections (ToxSam), 3 = a pasted link
     var tab by remember { mutableStateOf(0) }
     var link by remember { mutableStateOf("") }
     var all by remember { mutableStateOf<List<LibraryModel>>(emptyList()) }
@@ -88,11 +88,11 @@ fun LibraryScreen(onBack: () -> Unit, onLoaded: () -> Unit) {
     var progress by remember { mutableStateOf(-1f) }
 
     fun load(refresh: Boolean) {
-        if (tab == 2) { loading = false; all = emptyList(); return }
+        if (tab == 3) { loading = false; all = emptyList(); return }
         loading = true
         error = null
         all = emptyList()
-        val source: ModelSource = if (tab == 0) Grab3dSource else ToxSamSource
+        val source: ModelSource = when (tab) { 0 -> Grab3dSource; 1 -> MintSource; else -> ToxSamSource }
         scope.launch {
             try {
                 val r = withContext(Dispatchers.IO) { source.list(context, refresh) }
@@ -143,12 +143,13 @@ fun LibraryScreen(onBack: () -> Unit, onLoaded: () -> Unit) {
     Page {
         Header("Model Library", onBack)
         Column(Modifier.weight(1f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip("Grab3D", tab == 0) { tab = 0 }
-                Chip("Free CC0 sets", tab == 1) { tab = 1 }
-                Chip("Paste link", tab == 2) { tab = 2 }
+                Chip("Mint CC0", tab == 1) { tab = 1 }
+                Chip("Free CC0 sets", tab == 2) { tab = 2 }
+                Chip("Paste link", tab == 3) { tab = 3 }
             }
-            if (tab == 2) {
+            if (tab == 3) {
                 Panel(Modifier.fillMaxWidth()) {
                     Text("Any direct .glb link", color = Navy, fontWeight = FontWeight.Bold)
                     Text(
@@ -174,7 +175,7 @@ fun LibraryScreen(onBack: () -> Unit, onLoaded: () -> Unit) {
                 }
                 error?.let { Text(it, color = Color(0xFFC62828), fontSize = 13.sp) }
             }
-            if (tab != 2) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (tab != 3) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedTextField(
                 query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
                 placeholder = { Text("Search tree, chair, animal...") },
@@ -188,7 +189,11 @@ fun LibraryScreen(onBack: () -> Unit, onLoaded: () -> Unit) {
                 categories.forEach { c -> Chip(c, category == c) { category = if (category == c) null else c } }
             }
             Text(
-                if (loading) "Loading the list..." else if (tab == 0) "${shown.size} models • Grab3D • free (CC0)" else "${shown.size} models • ToxSam / Polygonal Mind • CC0 • mostly props, few characters",
+                if (loading) "Loading the list..." else when (tab) {
+                    0 -> "${shown.size} models • Grab3D • free (CC0)"
+                    1 -> "${shown.size} models • Mint • free (CC0) • mostly props and vehicles"
+                    else -> "${shown.size} models • ToxSam / Polygonal Mind • CC0 • mostly props, few characters"
+                },
                 color = Muted, fontSize = 12.sp
             )
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())

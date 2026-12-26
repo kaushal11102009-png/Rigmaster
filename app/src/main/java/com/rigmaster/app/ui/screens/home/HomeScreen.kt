@@ -46,7 +46,7 @@ private fun remember(context: Context, name: String, uri: Uri) {
 }
 
 @Composable
-fun HomeScreen(onModelLoaded: () -> Unit, onOpenLibrary: () -> Unit = {}, onOpenHistory: () -> Unit = {}, onOpenConnect: () -> Unit = {}) {
+fun HomeScreen(onModelLoaded: () -> Unit, onOpenLibrary: () -> Unit = {}, onOpenHistory: () -> Unit = {}, onOpenDownloads: () -> Unit = {}, onOpenConnect: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -111,7 +111,11 @@ fun HomeScreen(onModelLoaded: () -> Unit, onOpenLibrary: () -> Unit = {}, onOpen
             }
             Panel(Modifier.fillMaxWidth().clickable(onClick = onOpenLibrary)) {
                 Text("Model Library", color = Navy, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text("Grab3D models, free CC0 sets, or paste a link", color = Muted, fontSize = 12.sp)
+                Text("Grab3D, Mint CC0, free CC0 sets, or paste a link", color = Muted, fontSize = 12.sp)
+            }
+            Panel(Modifier.fillMaxWidth().clickable(onClick = onOpenDownloads)) {
+                Text("Downloads", color = Navy, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("Models on this phone, grouped by library", color = Muted, fontSize = 12.sp)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Panel(Modifier.weight(1f).clickable(onClick = onOpenConnect)) {

@@ -38,7 +38,7 @@ private val LightColorScheme = lightColorScheme(
 )
 
 @Composable
-fun RigMasterTheme(
+fun OptimusTheme(
     darkTheme: Boolean = false, // Light theme, matches the mockups
     content: @Composable () -> Unit
 ) {

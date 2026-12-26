@@ -5,7 +5,10 @@ import com.rigmaster.app.core.history.HistoryLog
 import com.rigmaster.app.core.history.HistoryStore
 import com.rigmaster.app.core.history.ModelNote
 import com.rigmaster.app.core.history.OutputNote
+import com.rigmaster.app.core.library.DownloadIndex
+import com.rigmaster.app.core.library.DownloadedModel
 import com.rigmaster.app.core.library.LibraryModel
+import com.rigmaster.app.core.library.MintParser
 import com.rigmaster.app.core.library.ModelListJson
 import com.rigmaster.app.core.library.ModelRanking
 import com.rigmaster.app.core.library.ToxSamParser
@@ -174,5 +177,34 @@ class RelayAndLibraryTest {
         assertEquals("done", HistoryStore.get("c-1")!!.status)
         for (i in 0 until HistoryStore.LIMIT + 20) HistoryLog.start("x$i", "you", "download", "t$i", "")
         assertEquals(HistoryStore.LIMIT, HistoryStore.entries.value.size)
+    }
+
+    @Test
+    fun mintListAndDownloadIndex() {
+        val text = """[
+          {"slug":"red-car","name":"Red Car","category":"cars","categoryName":"Cars","style":"realistic","glbUrl":"https://cdn.mint.gg/owned-artifacts/abc","glbBytes":1200000,"triangles":19000,"imageUrl":"/free-3d-models/red-car.webp","description":"A  red\ncar."},
+          {"slug":"no-file","name":"Broken","glbUrl":""},
+          {"slug":"big","name":"Big","categoryName":"Props","glbUrl":"cdn.mint.gg/x/big","triangles":90000}
+        ]"""
+        val list = MintParser.parse(text)
+        assertEquals(2, list.size)
+        assertEquals("https://mint.gg/free-3d-models/red-car.webp", list[0].thumbnailUrl)
+        assertEquals("A red car.", list[0].summary)
+        assertTrue(list[0].lightweight && !list[1].lightweight)
+        assertEquals("https://cdn.mint.gg/x/big", list[1].glbUrl)
+        assertEquals("CC0", list[0].license)
+
+        val dir = java.nio.file.Files.createTempDirectory("files").toFile()
+        java.io.File(dir, "library").mkdirs()
+        java.io.File(dir, "library/Mint-red-car.glb").writeBytes(ByteArray(10))
+        java.io.File(dir, "library/Grab3D-old_dog.glb").writeBytes(ByteArray(5))
+        DownloadIndex.record(dir, DownloadedModel("Mint", "red-car", "Red Car", "Mint-red-car.glb", 10, 19000, null, 5000))
+        val l = DownloadIndex.list(dir)
+        assertEquals(2, l.size)
+        assertEquals("Red Car", l.first { it.source == "Mint" }.name)
+        assertEquals("Grab3D", DownloadIndex.label(l.first { it.file.startsWith("Grab3D") }.source))
+        assertEquals("old dog", l.first { it.file.startsWith("Grab3D") }.name)
+        DownloadIndex.remove(dir, "Mint-red-car.glb")
+        assertEquals(1, DownloadIndex.list(dir).size)
     }
 }

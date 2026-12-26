@@ -17,8 +17,8 @@ import com.rigmaster.app.core.importer.ModelStore
 import com.rigmaster.app.core.relay.JobRunner
 import com.rigmaster.app.core.rigging.RigEngine
 import com.rigmaster.app.core.rigging.RigSession
-import com.rigmaster.app.ui.navigation.RigMasterNavGraph
-import com.rigmaster.app.ui.theme.RigMasterTheme
+import com.rigmaster.app.ui.navigation.OptimusNavGraph
+import com.rigmaster.app.ui.theme.OptimusTheme
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -40,9 +40,9 @@ class MainActivity : ComponentActivity() {
             RigSession.fitted = RigSession.joints
         }
         setContent {
-            RigMasterTheme {
+            OptimusTheme {
                 var report by remember { mutableStateOf(crash) }
-                RigMasterNavGraph(start = testScreen ?: "splash")
+                OptimusNavGraph(start = testScreen ?: "splash")
                 report?.let { text ->
                     AlertDialog(
                         onDismissRequest = { report = null },

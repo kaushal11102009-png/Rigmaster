@@ -9,7 +9,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.rigmaster.app"
+        applicationId = "com.optimusx.app"
         minSdk = 26
         targetSdk = 35
         versionCode = (System.getenv("BUILD_NUMBER") ?: "1").toInt()
@@ -21,6 +21,15 @@ android {
         }
     }
 
+    signingConfigs {
+        // One fixed key for every build, so a new APK always installs over the previous one.
+        getByName("debug") {
+            storeFile = file("optimusx.jks")
+            storePassword = "optimusx"
+            keyAlias = "optimusx"
+            keyPassword = "optimusx"
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = false

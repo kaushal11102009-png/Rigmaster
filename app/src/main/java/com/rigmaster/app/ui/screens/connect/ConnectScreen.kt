@@ -54,7 +54,7 @@ fun ConnectScreen(onBack: () -> Unit) {
             )
             Panel(Modifier.fillMaxWidth()) {
                 Text("1. Relay server", color = Navy, fontWeight = FontWeight.Bold)
-                Text("Deploy the relay folder of the Rigmaster repository on Cloudflare (steps in relay/README.md), then paste its address.", color = Muted, fontSize = 12.sp)
+                Text("Deploy the relay folder of the Optimus X repository on Cloudflare (steps in relay/README.md), then paste its address.", color = Muted, fontSize = 12.sp)
                 OutlinedTextField(url, { url = it; result = null }, Modifier.fillMaxWidth(), label = { Text("Address, like rigmaster-relay.name.workers.dev") }, singleLine = true)
                 if (url.isNotBlank() && base == null) Text("This must be an https address.", color = Color(0xFFC62828), fontSize = 12.sp)
             }

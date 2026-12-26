@@ -9,6 +9,7 @@ import com.rigmaster.app.ui.screens.analysis.AnalysisScreen
 import com.rigmaster.app.ui.screens.animate.AnimateScreen
 import com.rigmaster.app.ui.screens.export.ExportScreen
 import com.rigmaster.app.ui.screens.connect.ConnectScreen
+import com.rigmaster.app.ui.screens.downloads.DownloadsScreen
 import com.rigmaster.app.ui.screens.history.HistoryScreen
 import com.rigmaster.app.ui.screens.home.HomeScreen
 import com.rigmaster.app.ui.screens.library.LibraryScreen
@@ -19,7 +20,7 @@ import com.rigmaster.app.ui.screens.splash.SplashScreen
 import com.rigmaster.app.ui.screens.viewer.ViewerScreen
 
 @Composable
-fun RigMasterNavGraph(start: String = "splash") {
+fun OptimusNavGraph(start: String = "splash") {
     val nav = rememberNavController()
     NavHost(navController = nav, startDestination = start) {
         composable("splash") {
@@ -27,8 +28,9 @@ fun RigMasterNavGraph(start: String = "splash") {
         }
         composable("home") {
             HomeScreen(onModelLoaded = { nav.navigate("viewer") }, onOpenLibrary = { nav.navigate("library") },
-                onOpenHistory = { nav.navigate("history") }, onOpenConnect = { nav.navigate("connect") })
+                onOpenHistory = { nav.navigate("history") }, onOpenDownloads = { nav.navigate("downloads") }, onOpenConnect = { nav.navigate("connect") })
         }
+        composable("downloads") { DownloadsScreen(onBack = { nav.popBackStack() }, onLoaded = { nav.navigate("viewer") }) }
         composable("history") { HistoryScreen(onBack = { nav.popBackStack() }) }
         composable("connect") { ConnectScreen(onBack = { nav.popBackStack() }) }
         composable("library") {

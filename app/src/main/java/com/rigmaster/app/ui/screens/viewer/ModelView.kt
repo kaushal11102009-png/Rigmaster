@@ -163,7 +163,7 @@ private class MeshRenderer(private val geometry: Geometry, private val meshes: L
         try {
             block()
         } catch (e: Throwable) {
-            Log.e("RigMaster", "3D view failed", e)
+            Log.e("OptimusX", "3D view failed", e)
         }
     }
 }

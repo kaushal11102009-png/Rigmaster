@@ -121,15 +121,15 @@ fun AnimateScreen(onBack: () -> Unit, onDone: () -> Unit) {
                 videoMessage = "Saved: ${r.description}"
                 HistoryLog.output(hid, OutputNote("video", r.description, r.uri?.toString(), r.bytes))
                 HistoryLog.finish(hid, "done")
-                android.util.Log.i("RigMaster", "VIDEO_OK ${r.description} ${r.bytes}")
+                android.util.Log.i("OptimusX", "VIDEO_OK ${r.description} ${r.bytes}")
             } catch (e: Exception) {
                 videoMessage = "Video failed: ${e.message ?: e.javaClass.simpleName}"
                 HistoryLog.finish(hid, "failed", e.message ?: e.javaClass.simpleName)
-                android.util.Log.e("RigMaster", "VIDEO_FAIL ${e.message}", e)
+                android.util.Log.e("OptimusX", "VIDEO_FAIL ${e.message}", e)
             } catch (e: OutOfMemoryError) {
                 videoMessage = "Video failed: not enough memory. Try 720p or a shorter video."
                 HistoryLog.finish(hid, "failed", "out of memory")
-                android.util.Log.e("RigMaster", "VIDEO_FAIL out of memory")
+                android.util.Log.e("OptimusX", "VIDEO_FAIL out of memory")
             } finally {
                 exporting = false
             }

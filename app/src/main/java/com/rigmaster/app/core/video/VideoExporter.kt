@@ -20,7 +20,7 @@ import java.util.Locale
 class VideoResult(val uri: Uri?, val description: String, val bytes: Long)
 
 /**
- * Records frames drawn on a Canvas into an H.264 .mp4 in the phone's Movies/RigMaster folder.
+ * Records frames drawn on a Canvas into an H.264 .mp4 in the phone's Movies/OptimusX folder.
  * Frames are drawn one by one at exact times (frame / fps), so the video is smooth whatever the phone's
  * speed, and it needs no library: only MediaCodec and MediaMuxer that Android ships with.
  */
@@ -36,7 +36,7 @@ object VideoExporter {
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
         }
-        val name = "RigMaster_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".mp4"
+        val name = "OptimusX_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".mp4"
         var uri: Uri? = null
         var file: File? = null
         val descriptor: android.os.ParcelFileDescriptor?
@@ -45,7 +45,7 @@ object VideoExporter {
             val values = ContentValues().apply {
                 put(MediaStore.Video.Media.DISPLAY_NAME, name)
                 put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/RigMaster")
+                put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/OptimusX")
                 put(MediaStore.Video.Media.IS_PENDING, 1)
             }
             uri = context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
@@ -53,7 +53,7 @@ object VideoExporter {
             descriptor = context.contentResolver.openFileDescriptor(uri, "w") ?: error("Could not open the video file.")
             muxer = MediaMuxer(descriptor.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         } else {
-            val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "RigMaster").apply { mkdirs() }
+            val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "OptimusX").apply { mkdirs() }
             file = File(dir, name)
             descriptor = null
             muxer = MediaMuxer(file.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
@@ -123,6 +123,6 @@ object VideoExporter {
         }
         if (written == 0) error("The phone's video encoder produced no frames.")
         val size = file?.length() ?: context.contentResolver.openAssetFileDescriptor(uri!!, "r")?.use { it.length } ?: 0L
-        return VideoResult(uri ?: Uri.fromFile(file), if (uri != null) "Movies/RigMaster/$name" else file!!.absolutePath, size)
+        return VideoResult(uri ?: Uri.fromFile(file), if (uri != null) "Movies/OptimusX/$name" else file!!.absolutePath, size)
     }
 }

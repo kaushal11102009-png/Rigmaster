@@ -1,9 +1,9 @@
-# Rig Master relay
+# Optimus X relay
 
-A tiny Cloudflare Worker that lets an AI (Claude or any assistant that accepts a remote MCP link) send video requests to the Rig Master app on your phone.
+A tiny Cloudflare Worker that lets an AI (Claude or any assistant that accepts a remote MCP link) send video requests to the Optimus X app on your phone.
 
 ```
-AI  --MCP-->  this relay (queue)  <--polls--  Rig Master app  (does the work on the phone)
+AI  --MCP-->  this relay (queue)  <--polls--  Optimus X app  (does the work on the phone)
 ```
 
 The relay never sees your API keys or your videos. It only keeps the list of requests and their status.
@@ -21,7 +21,7 @@ Anyone who has the link can send requests, so treat it like a password. To chang
 ## Tools the AI sees
 
 `request_video`, `request_rig`, `get_request`, `list_requests`, `cancel_request`, `app_status`.
-The phone app must be open to work on a request. The video stays on the phone in Movies/RigMaster.
+The phone app must be open to work on a request. The video stays on the phone in Movies/OptimusX.
 
 ## Test
 

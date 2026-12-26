@@ -8,7 +8,7 @@ import android.provider.MediaStore
 import com.rigmaster.app.core.history.OutputNote
 import java.io.File
 
-/** Saves a file the app made where the person can find it: Download/RigMaster. */
+/** Saves a file the app made where the person can find it: Download/OptimusX. */
 object FileSaver {
     fun saveGlb(context: Context, name: String, bytes: ByteArray): OutputNote {
         val safe = name.replace(Regex("[^A-Za-z0-9._ -]"), "_")
@@ -16,7 +16,7 @@ object FileSaver {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, safe)
                 put(MediaStore.Downloads.MIME_TYPE, "model/gltf-binary")
-                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/RigMaster")
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/OptimusX")
                 put(MediaStore.Downloads.IS_PENDING, 1)
             }
             val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("Could not create the file.")
@@ -27,9 +27,9 @@ object FileSaver {
                 context.contentResolver.delete(uri, null, null)
                 throw e
             }
-            return OutputNote("glb", "Download/RigMaster/$safe", uri.toString(), bytes.size.toLong())
+            return OutputNote("glb", "Download/OptimusX/$safe", uri.toString(), bytes.size.toLong())
         }
-        val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "RigMaster").apply { mkdirs() }
+        val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "OptimusX").apply { mkdirs() }
         val f = File(dir, safe)
         f.writeBytes(bytes)
         return OutputNote("glb", f.absolutePath, android.net.Uri.fromFile(f).toString(), bytes.size.toLong())

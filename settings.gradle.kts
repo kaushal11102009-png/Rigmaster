@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "RigMaster"
+rootProject.name = "OptimusX"
 include(":app")

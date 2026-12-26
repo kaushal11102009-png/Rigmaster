@@ -24,10 +24,15 @@ fun SplashScreen(onGetStarted: () -> Unit) {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Image(painterResource(R.drawable.ox_logo), "Optimus X", Modifier.padding(top = 18.dp).width(120.dp))
             Image(
-                painterResource(R.drawable.splash_hero), "Rig Master",
+                painterResource(R.drawable.splash_hero), "Optimus X",
                 Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth
             )
+            Row {
+                Text("OPTIMUS ", color = Navy, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold)
+                Text("X", color = Blue, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold)
+            }
             Text("3D Auto-Rigging", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
             Text("Rig your characters on your phone.", color = Muted, fontSize = 15.sp)
             Spacer(Modifier.height(20.dp))
