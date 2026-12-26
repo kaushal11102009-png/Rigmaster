@@ -65,12 +65,12 @@ object JobRunner {
         val hid = "c-$id"
         HistoryLog.start(hid, "claude", job.optString("kind"), job.optString("topic").ifBlank { "(no topic)" }, job.optJSONObject("params")?.toString()?.take(400).orEmpty())
         state.value = State("busy", "Working on a request from Claude: ${job.optString("topic")}", System.currentTimeMillis(), id)
-        @Volatile var cancelFlag = false
+        val cancelFlag = java.util.concurrent.atomic.AtomicBoolean(false)
         var lastProgressSent = 0L
 
         fun send(patch: JSONObject): Boolean = try {
             val answer = RelayClient.update(appBase, patch.put("id", id))
-            if (answer.optBoolean("cancel")) cancelFlag = true
+            if (answer.optBoolean("cancel")) cancelFlag.set(true)
             true
         } catch (e: Exception) { false }
 
@@ -89,7 +89,7 @@ object JobRunner {
             }
             override fun model(n: ModelNote) = HistoryLog.model(hid, n)
             override fun output(o: OutputNote) = HistoryLog.output(hid, o)
-            override fun cancelled() = cancelFlag
+            override fun cancelled() = cancelFlag.get()
         }
 
         suspend fun sendFinal(patch: JSONObject) {
