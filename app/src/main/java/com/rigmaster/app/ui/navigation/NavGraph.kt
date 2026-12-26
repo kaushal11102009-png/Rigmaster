@@ -8,6 +8,8 @@ import com.rigmaster.app.core.rigging.RigSession
 import com.rigmaster.app.ui.screens.analysis.AnalysisScreen
 import com.rigmaster.app.ui.screens.animate.AnimateScreen
 import com.rigmaster.app.ui.screens.export.ExportScreen
+import com.rigmaster.app.ui.screens.connect.ConnectScreen
+import com.rigmaster.app.ui.screens.history.HistoryScreen
 import com.rigmaster.app.ui.screens.home.HomeScreen
 import com.rigmaster.app.ui.screens.library.LibraryScreen
 import com.rigmaster.app.ui.screens.modeltype.ModelTypeScreen
@@ -24,8 +26,11 @@ fun RigMasterNavGraph(start: String = "splash") {
             SplashScreen(onGetStarted = { nav.navigate("home") { popUpTo("splash") { inclusive = true } } })
         }
         composable("home") {
-            HomeScreen(onModelLoaded = { nav.navigate("viewer") }, onOpenLibrary = { nav.navigate("library") })
+            HomeScreen(onModelLoaded = { nav.navigate("viewer") }, onOpenLibrary = { nav.navigate("library") },
+                onOpenHistory = { nav.navigate("history") }, onOpenConnect = { nav.navigate("connect") })
         }
+        composable("history") { HistoryScreen(onBack = { nav.popBackStack() }) }
+        composable("connect") { ConnectScreen(onBack = { nav.popBackStack() }) }
         composable("library") {
             LibraryScreen(onBack = { nav.popBackStack() }, onLoaded = { nav.navigate("viewer") })
         }

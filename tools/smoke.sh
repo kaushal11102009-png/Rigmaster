@@ -16,6 +16,34 @@ for screen in splash home library viewer type analysis fitting face animate expo
   if [ -z "$(timeout 20 adb shell pidof com.rigmaster.app)" ]; then echo "CRASHED ON $screen"; failed=1; else echo "OK $screen"; fi
   timeout 30 adb exec-out screencap -p > smoke/$screen.png
 done
+# Pages that need no model.
+for screen in history connect; do
+  adb shell am force-stop com.rigmaster.app
+  adb shell am start -n com.rigmaster.app/.MainActivity --es testScreen $screen
+  sleep 8
+  if [ -z "$(timeout 20 adb shell pidof com.rigmaster.app)" ]; then echo "CRASHED ON $screen"; failed=1; else echo "OK $screen"; fi
+  timeout 30 adb exec-out screencap -p > smoke/$screen.png
+done
+# Video: records one second of animation and checks that a real MP4 file was written.
+adb shell am force-stop com.rigmaster.app
+adb shell am start -n com.rigmaster.app/.MainActivity --es testModel test.glb --es testScreen animate --ez testVideo true
+for i in $(seq 1 30); do
+  sleep 4
+  if grep -q "VIDEO_OK\|VIDEO_FAIL" smoke/logcat.txt; then break; fi
+done
+grep "VIDEO_" smoke/logcat.txt | head -5
+if grep -q "VIDEO_OK" smoke/logcat.txt; then
+  adb shell ls -l /sdcard/Movies/RigMaster
+  f=$(adb shell ls /sdcard/Movies/RigMaster | tr -d '\r' | head -1)
+  adb pull "/sdcard/Movies/RigMaster/$f" smoke/test.mp4
+  python3 - <<'PY' || failed=1
+d = open("smoke/test.mp4", "rb").read()
+print("MP4 bytes", len(d), "ftyp" in d[:16].decode("latin1"))
+assert len(d) > 3000 and d[4:8] == b"ftyp", "not a real MP4"
+PY
+else
+  echo "VIDEO EXPORT FAILED"; failed=1
+fi
 grep -E -A35 "FATAL EXCEPTION|Fatal signal|Abort message|3D view failed" smoke/logcat.txt | head -150
 # Small copies of the screenshots go into the log so they can be checked.
 pip install -q pillow

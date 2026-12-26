@@ -46,7 +46,7 @@ private fun remember(context: Context, name: String, uri: Uri) {
 }
 
 @Composable
-fun HomeScreen(onModelLoaded: () -> Unit, onOpenLibrary: () -> Unit = {}) {
+fun HomeScreen(onModelLoaded: () -> Unit, onOpenLibrary: () -> Unit = {}, onOpenHistory: () -> Unit = {}, onOpenConnect: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -111,7 +111,17 @@ fun HomeScreen(onModelLoaded: () -> Unit, onOpenLibrary: () -> Unit = {}) {
             }
             Panel(Modifier.fillMaxWidth().clickable(onClick = onOpenLibrary)) {
                 Text("Model Library", color = Navy, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text("Search free CC0 models from Grab3D and rig them", color = Muted, fontSize = 12.sp)
+                Text("Grab3D models, free CC0 sets, or paste a link", color = Muted, fontSize = 12.sp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Panel(Modifier.weight(1f).clickable(onClick = onOpenConnect)) {
+                    Text("Claude Connection", color = Navy, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text("Link for AI video requests", color = Muted, fontSize = 12.sp)
+                }
+                Panel(Modifier.weight(1f).clickable(onClick = onOpenHistory)) {
+                    Text("History", color = Navy, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text("Models, rigs, videos", color = Muted, fontSize = 12.sp)
+                }
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             error?.let { Text(it, color = Color(0xFFC62828)) }

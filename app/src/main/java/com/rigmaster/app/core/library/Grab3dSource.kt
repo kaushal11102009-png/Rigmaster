@@ -8,6 +8,7 @@ import java.net.URL
 /** Grab3D (CC0 models). The list is cached on the phone and refreshed once a day. */
 object Grab3dSource : ModelSource {
     override val name = "Grab3D"
+    override val key = "grab3d"
     private const val LIST_URL = "${Grab3dParser.BASE}/api/v1/models.json"
     private const val MAX_AGE_MS = 24L * 60 * 60 * 1000
 
@@ -50,6 +51,23 @@ object Http {
         try {
             if (c.responseCode !in 200..299) error("Server answered ${c.responseCode}.")
             return c.inputStream.bufferedReader().use { it.readText() }
+        } finally { c.disconnect() }
+    }
+
+    /** Sends [body] as JSON and returns the answer text. Fails with the server's own message on an error status. */
+    fun postJson(url: String, body: String, timeoutMs: Int = 20000): String {
+        val c = open(url)
+        try {
+            c.connectTimeout = timeoutMs
+            c.readTimeout = timeoutMs
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val ok = c.responseCode in 200..299
+            val text = (if (ok) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (!ok) error("Server answered ${c.responseCode}: ${text.take(200)}")
+            return text
         } finally { c.disconnect() }
     }
 
