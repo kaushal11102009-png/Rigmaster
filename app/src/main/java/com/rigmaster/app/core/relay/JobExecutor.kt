@@ -186,10 +186,10 @@ object JobExecutor {
         }
         r.step("Recording ${req.seconds} s video (${w}x$h)")
         val video = withContext(Dispatchers.Default) {
-            VideoMaker.render(context, rig.geometry, rig.joints, previews, spec, { p ->
+            VideoMaker.render(context, rig.geometry, rig.joints, previews, spec, props) { p ->
                 if (r.cancelled()) throw JobCancelled()
                 r.progress(0.35f + 0.65f * p)
-            }, props)
+            }
         }
         val out = OutputNote("video", video.description, video.uri?.toString(), video.bytes)
         r.output(out)

@@ -14,7 +14,7 @@ object VideoMaker {
 
     fun render(
         context: Context, geometry: Geometry, joints: List<Joint>, previews: PreviewSet,
-        spec: VideoSpec, progress: (Float) -> Unit, props: List<PreviewRenderer> = emptyList()
+        spec: VideoSpec, props: List<PreviewRenderer> = emptyList(), progress: (Float) -> Unit
     ): VideoResult {
         val renderer = (if (spec.faceView) previews.face else previews.body) ?: error("The preview for this view was not built.")
         val height = geometry.hi[1] - geometry.lo[1]
