@@ -58,7 +58,8 @@ class PreviewRenderer(val mesh: PreviewMesh, bitmaps: Map<ByteArray, Bitmap?>) {
     /** Synchronized: the on-screen preview and a video recording must never draw with the same mesh at once. */
     @Synchronized fun draw(
         canvas: android.graphics.Canvas, w: Float, h: Float, yaw: Float, faceView: Boolean,
-        floor: Float, top: Float, joints: List<com.rigmaster.app.core.rigging.Joint>, skeleton: Skeleton
+        floor: Float, top: Float, joints: List<com.rigmaster.app.core.rigging.Joint>, skeleton: Skeleton,
+        shadowOn: Boolean = true
     ) {
         mesh.skin(skeleton)
         val a = Math.toRadians(yaw.toDouble())
@@ -78,7 +79,7 @@ class PreviewRenderer(val mesh: PreviewMesh, bitmaps: Map<ByteArray, Bitmap?>) {
             centreX = joints.firstOrNull { it.name == "Hips" }?.x ?: 0f
             scale = min(w / (height * 0.9f), h / (height * 1.4f))
         }
-        if (!faceView) {
+        if (!faceView && shadowOn) {
             val gy = h / 2 - (floor - centreY) * scale
             canvas.drawOval(w / 2 - height * scale * 0.22f, gy - 8f, w / 2 + height * scale * 0.22f, gy + 8f, shadow)
         }

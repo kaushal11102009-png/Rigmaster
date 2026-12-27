@@ -128,6 +128,11 @@ object LibraryDownloader {
     fun fileFor(context: Context, m: LibraryModel) = File(context.filesDir, "library/${m.source}-${m.id.replace(Regex("[^A-Za-z0-9._-]"), "_")}.glb")
 
     fun download(context: Context, m: LibraryModel, progress: (Float) -> Unit): File {
+        if (m.source == MyModels.SOURCE) {
+            val own = File(context.filesDir, "library/${m.id}")
+            check(own.exists() && isGlb(own)) { "Your uploaded model is missing. Open it again on the Home page." }
+            return own
+        }
         val target = fileFor(context, m)
         if (target.exists() && isGlb(target)) { record(context, m, target); return target }
         target.delete()

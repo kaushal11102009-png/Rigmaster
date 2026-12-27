@@ -10,7 +10,7 @@ const MODEL_PROPS = {
   model_query: { type: "string", description: "Words to search for in the model libraries, e.g. 'cartoon boy'. Use this OR model_id OR model_url." },
   model_id: { type: "string", description: "Exact model id from a library, if known." },
   model_url: { type: "string", description: "Direct https link to a .glb file." },
-  model_source: { type: "string", enum: ["any", "grab3d", "mint", "toxsam"], description: "Which library to search. Default any. Grab3D has the characters; mint and toxsam have mostly props and vehicles." },
+  model_source: { type: "string", enum: ["any", "grab3d", "mint", "toxsam", "mine"], description: "Which library to search. Default any. Grab3D has the characters; mint and toxsam have mostly props and vehicles. mine = the owner's own uploaded models (their video character): model_query matches its name, or the newest upload is used." },
   model_type: { type: "string", enum: ["human", "animal", "robot"], description: "Rig type. Only human rigs get body animations. Default human." },
 };
 
@@ -25,6 +25,7 @@ export const TOOLS = [
       properties: {
         topic: { type: "string", description: "What the video is about (shown in the app's History)." },
         ...MODEL_PROPS,
+        prop_query: { type: "string", description: "Optional object the character holds in its right hand, searched in the libraries, e.g. 'mango'. Not for face close-ups." },
         animations: { type: "array", items: { type: "string", enum: ANIMATIONS }, description: "Body animations played one after another, sharing the length equally. Default [Idle]." },
         face_animation: { type: "string", description: "Optional face expression clip name, if the rig has face bones." },
         seconds: { type: "integer", minimum: 3, maximum: 60, description: "Video length. Default 10." },

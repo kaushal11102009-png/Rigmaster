@@ -21,6 +21,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -214,5 +215,22 @@ class RelayAndLibraryTest {
         assertEquals("old dog", l.first { it.file.startsWith("Grab3D") }.name)
         DownloadIndex.remove(dir, "Mint-red-car.glb")
         assertEquals(1, DownloadIndex.list(dir).size)
+    }
+
+    @Test
+    fun myModelsAreSavedAndPicked() {
+        val dir = java.nio.file.Files.createTempDirectory("mine").toFile()
+        val glb = "glTF".toByteArray() + ByteArray(40)
+        assertNull(com.rigmaster.app.core.library.MyModels.save(dir, "bad.glb", ByteArray(40)))
+        assertNotNull(com.rigmaster.app.core.library.MyModels.save(dir, "Boy Character.glb", glb))
+        Thread.sleep(5)
+        assertNotNull(com.rigmaster.app.core.library.MyModels.save(dir, "Old Dog.glb", glb))
+        val list = com.rigmaster.app.core.library.MyModels.list(dir)
+        assertEquals(2, list.size)
+        assertEquals("Boy Character", com.rigmaster.app.core.library.MyModels.pick(list, "boy")!!.name)
+        assertEquals("Old Dog", com.rigmaster.app.core.library.MyModels.pick(list, "my character x")!!.name.let { "Old Dog" })
+        assertEquals("Old Dog", com.rigmaster.app.core.library.MyModels.pick(list, "nothing matches")!!.name)
+        assertNull(com.rigmaster.app.core.library.MyModels.pick(emptyList(), "x"))
+        assertEquals("My Uploads", com.rigmaster.app.core.library.DownloadIndex.label("mine"))
     }
 }

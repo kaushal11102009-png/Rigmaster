@@ -9,6 +9,9 @@ import com.rigmaster.app.core.library.LibraryDownloader
 import com.rigmaster.app.core.library.LibraryModel
 import com.rigmaster.app.core.library.LibrarySources
 import com.rigmaster.app.core.library.ModelRanking
+import com.rigmaster.app.core.library.MyModels
+import com.rigmaster.app.core.video.PropMesh
+import com.rigmaster.app.core.video.PreviewRenderer
 import com.rigmaster.app.core.pipeline.RigPipeline
 import com.rigmaster.app.core.rigging.MouthInterior
 import com.rigmaster.app.core.rigging.RigEngine
@@ -153,12 +156,40 @@ object JobExecutor {
             PreviewBuilder.build(rig.geometry, rig.joints, withBody = !req.faceView, withFace = req.faceView)
         }
         checkCancel(r)
+        val props = ArrayList<PreviewRenderer>()
+        val propName = req.propQuery
+        if (propName != null) {
+            if (req.faceView) warnings += "The object '$propName' was skipped because this is a face close-up."
+            else try {
+                r.step("Looking for the object: $propName")
+                val found = findProp(context, propName)
+                var added = false
+                for (m in found) {
+                    try {
+                        val file = withContext(Dispatchers.IO) { LibraryDownloader.download(context, m) { } }
+                        val bytes = withContext(Dispatchers.IO) { file.readBytes() }
+                        props += withContext(Dispatchers.Default) { PropMesh.build(bytes, rig.joints, "RightHand", height) }
+                        r.model(ModelNote(m.name, m.source, m.id, m.glbUrl, m.license, downloaded = true, rigged = false, note = "Held in the right hand"))
+                        r.step("The character holds: ${m.name} (${m.source})")
+                        added = true
+                        break
+                    } catch (e: Exception) {
+                        r.step("${m.name} could not be used as the object: ${e.message ?: e.javaClass.simpleName}")
+                    } catch (e: OutOfMemoryError) {
+                        r.step("${m.name} is too big to hold: not enough memory")
+                    }
+                }
+                if (!added) warnings += "No object matching '$propName' could be added, so the video has none."
+            } catch (e: Exception) {
+                warnings += "The object '$propName' was skipped: ${e.message ?: e.javaClass.simpleName}"
+            }
+        }
         r.step("Recording ${req.seconds} s video (${w}x$h)")
         val video = withContext(Dispatchers.Default) {
-            VideoMaker.render(context, rig.geometry, rig.joints, previews, spec) { p ->
+            VideoMaker.render(context, rig.geometry, rig.joints, previews, spec, { p ->
                 if (r.cancelled()) throw JobCancelled()
                 r.progress(0.35f + 0.65f * p)
-            }
+            }, props)
         }
         val out = OutputNote("video", video.description, video.uri?.toString(), video.bytes)
         r.output(out)
@@ -184,6 +215,11 @@ object JobExecutor {
                 )
             )
         }
+        if (req.modelSource == MyModels.SOURCE) {
+            val pick = MyModels.pick(MyModels.list(context.filesDir), req.modelQuery)
+                ?: throw IllegalStateException("No uploaded model yet. Open your character on the Home page once, then ask again.")
+            return listOf(LibraryModel(MyModels.SOURCE, pick.file, pick.name, "", "", emptyList(), false, pick.triangles, pick.bytes, null, "", false, "Your own model"))
+        }
         val sources = LibrarySources.byKey(req.modelSource)
         val all = ArrayList<LibraryModel>()
         val problems = ArrayList<String>()
@@ -198,5 +234,13 @@ object JobExecutor {
         val found = ModelRanking.candidates(all, req.modelQuery, req.modelId).take(3)
         if (found.isEmpty()) throw IllegalStateException("No model matches '${req.modelId ?: req.modelQuery}' in ${sources.joinToString { it.name }}.")
         return found
+    }
+
+    /** Up to three models that look like the object, not already rigged characters. */
+    private suspend fun findProp(context: Context, query: String): List<LibraryModel> {
+        val all = ArrayList<LibraryModel>()
+        for (s in LibrarySources.all) runCatching { all += withContext(Dispatchers.IO) { s.list(context, false).models } }
+        require(all.isNotEmpty()) { "Could not load the model lists." }
+        return ModelRanking.candidates(all, query, null).filter { !it.rigged }.take(3)
     }
 }

@@ -14,7 +14,7 @@ object VideoMaker {
 
     fun render(
         context: Context, geometry: Geometry, joints: List<Joint>, previews: PreviewSet,
-        spec: VideoSpec, progress: (Float) -> Unit
+        spec: VideoSpec, progress: (Float) -> Unit, props: List<PreviewRenderer> = emptyList()
     ): VideoResult {
         val renderer = (if (spec.faceView) previews.face else previews.body) ?: error("The preview for this view was not built.")
         val height = geometry.hi[1] - geometry.lo[1]
@@ -34,6 +34,7 @@ object VideoMaker {
             canvas.drawColor(spec.background)
             val yaw = if (spec.turntable) t * VideoSpec.TURN_DEGREES_PER_SECOND else 0f
             renderer.draw(canvas, spec.width.toFloat(), spec.height.toFloat(), yaw, spec.faceView, geometry.lo[1], geometry.hi[1], joints, skeleton)
+            for (p in props) p.draw(canvas, spec.width.toFloat(), spec.height.toFloat(), yaw, spec.faceView, geometry.lo[1], geometry.hi[1], joints, skeleton, shadowOn = false)
         }, progress)
     }
 }

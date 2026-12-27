@@ -20,6 +20,7 @@ object DownloadIndex {
         "mint" -> "Mint CC0"
         "toxsam" -> "Free CC0 (ToxSam)"
         "link" -> "Pasted links"
+        "mine" -> "My Uploads"
         else -> source.replaceFirstChar { it.uppercase() }
     }
 

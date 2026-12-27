@@ -73,7 +73,11 @@ fun HomeScreen(onModelLoaded: () -> Unit, onOpenLibrary: () -> Unit = {}, onOpen
         error = null
         scope.launch {
             try {
-                withContext(Dispatchers.IO) { ModelStore.load(context, uri) }
+                withContext(Dispatchers.IO) {
+                    ModelStore.load(context, uri)
+                    // A copy is kept under My Uploads so Claude can use this model by name later.
+                    ModelStore.current?.let { runCatching { com.rigmaster.app.core.library.MyModels.save(context.filesDir, it.name, it.bytes) } }
+                }
                 remember(context, ModelStore.current!!.name.replace('\t', ' '), uri)
                 onModelLoaded()
             } catch (e: Exception) {

@@ -67,7 +67,9 @@ class JobRequest(
     val backgroundName: String,
     val faceView: Boolean,
     val turntable: Boolean,
-    val saveGlb: Boolean
+    val saveGlb: Boolean,
+    /** Something the character holds in its right hand, searched in the libraries (for example "mango"). */
+    val propQuery: String? = null
 ) {
     /** One line for the History page. */
     val summary: String
@@ -82,11 +84,12 @@ class JobRequest(
                 append(" • background ").append(backgroundName)
                 if (faceView) append(" • face close-up")
                 if (turntable) append(" • turntable")
+                propQuery?.let { append(" • holds: ").append(it) }
             }
         }
 
     companion object {
-        val SOURCES = listOf("any", "grab3d", "mint", "toxsam")
+        val SOURCES = listOf("any", "grab3d", "mint", "toxsam", "mine")
 
         fun parse(job: JSONObject): JobRequest {
             val id = job.optString("id").ifBlank { throw IllegalArgumentException("The request has no id.") }
@@ -140,7 +143,7 @@ class JobRequest(
             return JobRequest(
                 id, kind, topic.take(200), query, source, mid, url, type, animations, list.isNotEmpty(),
                 text("face_animation"), seconds, orientation == "vertical", resolution == "1080p", bg, bgName,
-                view == "face", camera == "turntable", p.optBoolean("save_rigged_glb", kind == "rig")
+                view == "face", camera == "turntable", p.optBoolean("save_rigged_glb", kind == "rig"), text("prop_query")
             )
         }
 

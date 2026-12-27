@@ -24,6 +24,7 @@ fun VideoScreen(onNav: (String) -> Unit) {
     var topic by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
     var source by remember { mutableStateOf("any") }
+    var prop by remember { mutableStateOf("") }
     val picked = remember { mutableStateListOf("Idle") }
     var vertical by remember { mutableStateOf(true) }
     var hd by remember { mutableStateOf(false) }
@@ -43,8 +44,10 @@ fun VideoScreen(onNav: (String) -> Unit) {
                 OutlinedTextField(topic, { topic = it; error = null }, Modifier.fillMaxWidth(), placeholder = { Text("For example: Gravity") }, singleLine = true)
                 Text("Model to use", color = Navy, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
                 OutlinedTextField(query, { query = it; error = null }, Modifier.fillMaxWidth(), placeholder = { Text("Search words, like boy or robot") }, singleLine = true)
+                Text("Object in the right hand (optional)", color = Navy, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                OutlinedTextField(prop, { prop = it }, Modifier.fillMaxWidth(), placeholder = { Text("For example: mango") }, singleLine = true)
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("any" to "Any library", "grab3d" to "Grab3D", "mint" to "Mint", "toxsam" to "ToxSam").forEach { (k, l) -> OxChip(l, source == k) { source = k } }
+                    listOf("any" to "Any library", "grab3d" to "Grab3D", "mint" to "Mint", "toxsam" to "ToxSam", "mine" to "My models").forEach { (k, l) -> OxChip(l, source == k) { source = k } }
                 }
             }
             Panel(Modifier.fillMaxWidth()) {
@@ -80,17 +83,18 @@ fun VideoScreen(onNav: (String) -> Unit) {
             }
             error?.let { Text(it, color = Color(0xFFC62828), fontSize = 13.sp) }
             if (busy != null) Text("A job is already running. Watch it on the Jobs page.", color = Muted, fontSize = 13.sp)
-            GradientButton(if (busy != null) "Working…" else "Generate Video", enabled = busy == null && query.isNotBlank()) {
+            GradientButton(if (busy != null) "Working…" else "Generate Video", enabled = busy == null && (query.isNotBlank() || source == "mine")) {
                 try {
-                    val p = JSONObject().put("model_query", query.trim()).put("model_source", source)
+                    val p = JSONObject().put("model_query", query.trim().ifBlank { "my character" }).put("model_source", source)
                         .put("animations", JSONArray(picked.toList())).put("seconds", seconds.toInt())
                         .put("orientation", if (vertical) "vertical" else "wide").put("resolution", if (hd) "1080p" else "720p")
                         .put("background", background).put("camera", if (turntable) "turntable" else "fixed")
+                    if (prop.isNotBlank()) p.put("prop_query", prop.trim())
                     LocalJobs.start(context, "video", topic.trim().ifBlank { query.trim() }, p)
                     onNav("jobs")
                 } catch (e: IllegalArgumentException) { error = e.message } catch (e: IllegalStateException) { error = e.message }
             }
-            if (query.isBlank()) Text("Type which model to search for.", color = Muted, fontSize = 12.sp)
+            if (query.isBlank() && source != "mine") Text("Type which model to search for.", color = Muted, fontSize = 12.sp)
             Spacer(Modifier.height(8.dp))
         }
         OxNavBar("video", onNav)
