@@ -19,6 +19,9 @@ import java.security.SecureRandom
  */
 object McpAuth {
     const val REDIRECT = "optimusx://oauth"
+
+    /** A public page that tells servers who this app is (client ID metadata document); served by the Cloudflare relay. */
+    const val CLIENT_DOC = "https://rigmaster-relay.kaushal11102009.workers.dev/oauth/client.json"
     private const val PREFS = "mcp_pending"
 
     /** What the screen shows after the browser sends the person back. */
@@ -49,15 +52,18 @@ object McpAuth {
             ?: error("This server does not publish its sign-in details ($issuer).")
         val authEndpoint = meta.optString("authorization_endpoint").ifBlank { error("The server has no sign-in page address.") }
         val tokenEndpoint = meta.optString("token_endpoint").ifBlank { error("The server has no token address.") }
-        val reg = meta.optString("registration_endpoint").ifBlank { error("This server does not let apps register themselves, so it cannot be signed in from here.") }
-        val r = Net.request(
-            reg, "POST", mapOf("Content-Type" to "application/json", "Accept" to "application/json"),
-            JSONObject().put("client_name", "Optimus X").put("redirect_uris", JSONArray().put(REDIRECT))
-                .put("grant_types", JSONArray().put("authorization_code").put("refresh_token")).put("response_types", JSONArray().put("code"))
-                .put("token_endpoint_auth_method", "none").toString()
-        )
-        if (r.code !in 200..299) error("The server refused to register this app (${r.code}): ${r.body.take(160)}")
-        val clientId = JSONObject(r.body).getString("client_id")
+        // Servers that read the app's public page need no registration; others get the app registered automatically.
+        val reg = meta.optString("registration_endpoint")
+        val clientId = if (meta.optBoolean("client_id_metadata_document_supported") || reg.isBlank()) CLIENT_DOC else {
+            val r = Net.request(
+                reg, "POST", mapOf("Content-Type" to "application/json", "Accept" to "application/json"),
+                JSONObject().put("client_name", "Optimus X").put("redirect_uris", JSONArray().put(REDIRECT))
+                    .put("grant_types", JSONArray().put("authorization_code").put("refresh_token")).put("response_types", JSONArray().put("code"))
+                    .put("token_endpoint_auth_method", "none").toString()
+            )
+            if (r.code !in 200..299) error("The server refused to register this app (${r.code}): ${r.body.take(160)}")
+            JSONObject(r.body).getString("client_id")
+        }
         val verifier = random(48); val state = random(16)
         val challenge = b64(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()))
         val scopes = meta.optJSONArray("scopes_supported")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()

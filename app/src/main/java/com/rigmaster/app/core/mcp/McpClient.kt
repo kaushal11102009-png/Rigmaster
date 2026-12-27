@@ -26,7 +26,7 @@ object Net {
     }
 }
 
-class McpTool(val name: String, val description: String)
+class McpTool(val name: String, val description: String, val properties: List<String> = emptyList(), val required: List<String> = emptyList())
 
 /** A small client for a remote MCP server over HTTP (Streamable HTTP). */
 class McpClient(private val url: String, private val token: String) {
@@ -79,7 +79,12 @@ class McpClient(private val url: String, private val token: String) {
         do {
             val res = rpc("tools/list", JSONObject().apply { cursor?.let { put("cursor", it) } })
             val a: JSONArray = res.optJSONArray("tools") ?: JSONArray()
-            for (i in 0 until a.length()) out += McpTool(a.getJSONObject(i).getString("name"), a.getJSONObject(i).optString("description"))
+            for (i in 0 until a.length()) {
+                val t = a.getJSONObject(i); val sc = t.optJSONObject("inputSchema")
+                val props = sc?.optJSONObject("properties")?.keys()?.asSequence()?.toList().orEmpty()
+                val req = sc?.optJSONArray("required")?.let { r -> (0 until r.length()).map { r.getString(it) } }.orEmpty()
+                out += McpTool(t.getString("name"), t.optString("description"), props, req)
+            }
             cursor = res.optString("nextCursor").takeIf { it.isNotBlank() }
         } while (cursor != null && out.size < 300)
         return out

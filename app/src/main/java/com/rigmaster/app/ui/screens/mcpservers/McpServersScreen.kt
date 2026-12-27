@@ -18,6 +18,11 @@ import androidx.compose.ui.unit.sp
 import com.rigmaster.app.core.mcp.McpAuth
 import com.rigmaster.app.core.mcp.McpClient
 import com.rigmaster.app.core.mcp.McpTool
+import com.rigmaster.app.core.audio.AudioStore
+import com.rigmaster.app.core.library.Http
+import com.rigmaster.app.ui.components.rememberPreview
+import org.json.JSONObject
+import java.io.File
 import com.rigmaster.app.ui.components.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -35,6 +40,9 @@ fun McpServersScreen(onBack: () -> Unit) {
     var version by remember { mutableStateOf(0) }
     var tools by remember { mutableStateOf<List<McpTool>>(emptyList()) }
     var serverName by remember { mutableStateOf("") }
+    var voiceName by remember { mutableStateOf("") }
+    var line by remember { mutableStateOf("") }
+    val preview = rememberPreview()
     val signedIn = remember(url, version, McpAuth.result) { McpAuth.signedIn(context, url) }
 
     suspend fun load() {
@@ -81,6 +89,40 @@ fun McpServersScreen(onBack: () -> Unit) {
                 }
             }
             message?.let { Text(it, color = if (it.startsWith("Connected") || it.startsWith("Signed in")) Color(0xFF1FA463) else Muted, fontSize = 13.sp) }
+            val speech = tools.firstOrNull { t -> val n = t.name.lowercase(); (n.contains("speech") || n.contains("tts")) && !n.contains("history") }
+            if (speech != null) Panel(Modifier.fillMaxWidth()) {
+                Text("Make speech with this server", color = Navy, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                Text("Tool: ${speech.name}. Fields: ${speech.properties.joinToString(", ")}", color = Muted, fontSize = 11.sp)
+                OutlinedTextField(voiceName, { voiceName = it }, singleLine = true, label = { Text("Voice name or id") }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                OutlinedTextField(line, { line = it.take(300) }, label = { Text("Hindi line") }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                Spacer(Modifier.height(8.dp))
+                GradientButton("Make and play", enabled = !busy && line.isNotBlank()) {
+                    busy = true; message = "Making speech…"
+                    scope.launch {
+                        try {
+                            val answer = withContext(Dispatchers.IO) {
+                                val args = JSONObject()
+                                speech.properties.forEach { p ->
+                                    val n = p.lowercase()
+                                    when {
+                                        n == "text" || n == "script" || n == "input" || n == "content" -> args.put(p, line.trim())
+                                        n.contains("voice") && voiceName.isNotBlank() -> args.put(p, voiceName.trim())
+                                    }
+                                }
+                                McpClient(url, McpAuth.token(context, url)).also { it.initialize() }.call(speech.name, args)
+                            }
+                            val link = Regex("https://[^\\s\"'<>)\\]]+").find(answer)?.value
+                            if (link == null) message = "The server answered, but gave no audio link: ${answer.take(300)}"
+                            else {
+                                val f = File(AudioStore.dir(context, "voice"), "mcp-${System.currentTimeMillis() / 1000}.mp3")
+                                withContext(Dispatchers.IO) { Http.download(link, f, 50L * 1024 * 1024) { } }
+                                message = "Saved in Audio Library → Voices."; preview.toggle(f.path)
+                            }
+                        } catch (e: Exception) { message = "Could not make speech: ${e.message ?: e.javaClass.simpleName}" }
+                        busy = false
+                    }
+                }
+            }
             if (serverName.isNotBlank()) Text("Server: $serverName", color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             tools.forEach {
                 Panel(Modifier.fillMaxWidth()) {
