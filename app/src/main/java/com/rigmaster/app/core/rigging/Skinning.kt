@@ -138,6 +138,8 @@ object Skinning {
         headOwnsHeadSkin(surface, joints, height, cand, candW)
         val garment = transferGarments(surface, height, cand, candW, unreached)
         smoothJoints(surface, joints, height, cand, candW, garment)
+        // Torso, shoulders, arms and legs: thick-tube weights so a raised arm cannot drag the shirt along.
+        AntiTear.apply(surface, joints, height, cand, candW)
 
         // Face bones: smooth local influence on top of the body weights.
         val face = joints.indices.filter { joints[it].face }
