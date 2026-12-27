@@ -34,7 +34,7 @@ import java.io.File
 private class Voice(val id: String, val name: String, val category: String, val traits: String, val preview: String?)
 
 @Composable
-fun VoiceScreen(onBack: () -> Unit) {
+fun VoiceScreen(onBack: () -> Unit, onMcp: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var account by remember { mutableStateOf<List<Voice>>(emptyList()) }
@@ -85,6 +85,10 @@ fun VoiceScreen(onBack: () -> Unit) {
         Header("ElevenLabs Voice", onBack = onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Title("ElevenLabs", "Voice")
+            Panel(Modifier.fillMaxWidth().clickable(onClick = onMcp)) {
+                Text("Voice is in another ElevenLabs account?", color = Navy, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                Text("Sign in with that account through MCP.", color = Blue, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
             OutlinedTextField(query, { query = it }, singleLine = true, placeholder = { Text("Search by voice name or id", fontSize = 14.sp) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp))
             if (limit != null) Panel(Modifier.fillMaxWidth()) {
                 Text("Credits", color = Navy, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)

@@ -22,9 +22,27 @@ import com.rigmaster.app.ui.theme.OptimusTheme
 import java.io.File
 
 class MainActivity : ComponentActivity() {
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleSignIn(intent)
+    }
+
+    /** The browser sign-in for an MCP server comes back here as optimusx://oauth?code=… */
+    private fun handleSignIn(intent: android.content.Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme != "optimusx" || data.host != "oauth") return
+        val app = applicationContext
+        Thread {
+            val msg = try { com.rigmaster.app.core.mcp.McpAuth.finish(app, data); "Signed in." } catch (e: Exception) { "Sign-in failed: ${e.message ?: e.javaClass.simpleName}" }
+            runOnUiThread { com.rigmaster.app.core.mcp.McpAuth.result = msg }
+        }.start()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(if (ModelStore.current == null) null else savedInstanceState)
         CrashReport.install(applicationContext)
+        handleSignIn(intent)
         HistoryStore.init(File(filesDir, "history.json"))
         JobRunner.start(applicationContext)
         // Used by the automated emulator test: opens a screen with a model from the app's own files.

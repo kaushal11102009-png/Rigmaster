@@ -71,6 +71,7 @@ fun AiToolsScreen(onBack: () -> Unit, onNav: (String) -> Unit) {
                     if (p.id == "elevenlabs") Text("Open voices", color = Blue, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp).clickable { onNav("voice") })
                 }
             }
+            Text("MCP Servers — sign in to a service like ElevenLabs", color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.clickable { onNav("mcpservers") })
             Spacer(Modifier.height(8.dp))
         }
         OxNavBar("", onNav)
