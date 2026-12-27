@@ -10,7 +10,7 @@ const MODEL_PROPS = {
   model_query: { type: "string", description: "Words to search for in the model libraries, e.g. 'cartoon boy'. Use this OR model_id OR model_url." },
   model_id: { type: "string", description: "Exact model id from a library, if known." },
   model_url: { type: "string", description: "Direct https link to a .glb file." },
-  model_source: { type: "string", enum: ["any", "grab3d", "mint", "toxsam"], description: "Which library to search. Default any. Grab3D has the characters; mint and toxsam have mostly props and vehicles." },
+  model_source: { type: "string", enum: ["any", "grab3d", "mint", "toxsam", "mine"], description: "Which library to search. Default any. Grab3D has the characters; mint and toxsam have mostly props and vehicles. mine = the owner's own uploaded models (their video character): model_query matches its name, or the newest upload is used." },
   model_type: { type: "string", enum: ["human", "animal", "robot"], description: "Rig type. Only human rigs get body animations. Default human." },
 };
 
@@ -25,6 +25,7 @@ export const TOOLS = [
       properties: {
         topic: { type: "string", description: "What the video is about (shown in the app's History)." },
         ...MODEL_PROPS,
+        prop_query: { type: "string", description: "Optional object the character holds in its right hand, searched in the libraries, e.g. 'mango'. Not for face close-ups." },
         animations: { type: "array", items: { type: "string", enum: ANIMATIONS }, description: "Body animations played one after another, sharing the length equally. Default [Idle]." },
         face_animation: { type: "string", description: "Optional face expression clip name, if the rig has face bones." },
         seconds: { type: "integer", minimum: 3, maximum: 60, description: "Video length. Default 10." },
@@ -125,7 +126,7 @@ export class HubLogic {
     const t = this.now();
     const id = "r" + t.toString(36) + Math.floor(Math.random() * 1296).toString(36).padStart(2, "0");
     const job = {
-      id, kind, topic: clip(args.topic || params.model_query || "request", 200), params, status: "pending", progress: 0,
+      id, kind, topic: clip(args.topic || params.model_query || "request", 200), params, ai: (await this.s.get("lastClient")) || "Claude", status: "pending", progress: 0,
       steps: [], models: [], result: null, error: null, cancelRequested: false, createdAt: t, updatedAt: t,
     };
     await this.s.put("job:" + id, job);
@@ -158,7 +159,7 @@ export class HubLogic {
     next.updatedAt = this.now();
     next.steps.push({ t: this.now(), text: "Picked up by the phone" });
     await this.s.put("job:" + next.id, next);
-    return { id: next.id, kind: next.kind, topic: next.topic, params: next.params };
+    return { id: next.id, kind: next.kind, topic: next.topic, params: next.params, ai: next.ai || "Claude" };
   }
 
   async update(p) {
@@ -186,6 +187,7 @@ export class HubLogic {
     old.lastSeen = this.now();
     old.count += 1;
     await this.s.put(key, old);
+    await this.s.put("lastClient", name);
   }
 
   async clients() {
