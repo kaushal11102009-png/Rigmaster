@@ -46,7 +46,7 @@ class JobCancelled : RuntimeException("Cancelled by Claude.")
 object JobExecutor {
     suspend fun run(context: Context, req: JobRequest, r: Reporter): JSONObject {
         val mouthBefore = MouthInterior.enabled
-        MouthInterior.enabled = true
+        MouthInterior.enabled = com.rigmaster.app.core.settings.VideoPrefs.mouthInVideo(context)
         try {
             return work(context, req, r)
         } finally {

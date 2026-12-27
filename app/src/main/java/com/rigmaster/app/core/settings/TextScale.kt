@@ -31,3 +31,9 @@ object TextScale {
         else -> "Large"
     }
 }
+
+/** Video options chosen on the Mesh Tools page. */
+object VideoPrefs {
+    fun mouthInVideo(c: Context) = c.getSharedPreferences("ui", Context.MODE_PRIVATE).getBoolean("mouth_video", false)
+    fun setMouthInVideo(c: Context, on: Boolean) { c.getSharedPreferences("ui", Context.MODE_PRIVATE).edit().putBoolean("mouth_video", on).apply() }
+}

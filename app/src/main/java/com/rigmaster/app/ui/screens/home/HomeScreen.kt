@@ -197,6 +197,15 @@ fun HomeScreen(onModelLoaded: () -> Unit, onOpenLibrary: () -> Unit = {}, onOpen
                 SmallCard(Icons.Filled.Download, "Downloads", "Models on this phone", Modifier.weight(1f), onOpenDownloads)
                 SmallCard(Icons.Filled.History, "History", "Models, rigs, videos", Modifier.weight(1f), onOpenHistory)
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SmallCard(Icons.Filled.History, "ElevenLabs Voice", "Search, hear, default", Modifier.weight(1f)) { onNav("voice") }
+                SmallCard(Icons.Filled.Download, "Audio Library", "Music, effects, voices", Modifier.weight(1f)) { onNav("audio") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SmallCard(Icons.Filled.History, "AI Tools", "Services and keys", Modifier.weight(1f)) { onNav("aitools") }
+                SmallCard(Icons.Filled.Download, "Mesh Tools", "Mouth and fixes", Modifier.weight(1f)) { onNav("mesh") }
+            }
+            SmallCard(Icons.Filled.History, "Settings", "Text size, permissions, cache", Modifier.fillMaxWidth()) { onNav("settings") }
             if (list.size > 1) {
                 Text("More recent", color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 list.drop(1).forEach { (name, uri) ->
