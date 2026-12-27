@@ -68,4 +68,31 @@ object VoiceStore {
             check(target.length() > 1000) { "The audio file came back empty." }
         } finally { c.disconnect() }
     }
+
+    /** I (capital i) and l (small L) look the same in many fonts, so every mix of them is a possible id. */
+    fun variants(id: String): List<String> {
+        val spots = id.indices.filter { id[it] == 'I' || id[it] == 'l' }.take(6)
+        if (spots.isEmpty()) return listOf(id)
+        return (0 until (1 shl spots.size)).map { m ->
+            val c = id.toCharArray()
+            spots.forEachIndexed { i, pos -> c[pos] = if ((m shr i) and 1 == 1) 'I' else 'l' }
+            String(c)
+        }.distinct().sortedBy { if (it == id) 0 else 1 }
+    }
+
+    /**
+     * Finds the real voice without needing the Voices: Read right: the voice id is tried with a one-word
+     * test line (about 2 credits). Returns the id that works, or null when none does.
+     */
+    fun verifyBySpeaking(key: String, id: String, scratch: File): String? {
+        var last: Exception? = null
+        for (v in variants(id)) {
+            try { speak(key, v, "हाँ", scratch); scratch.delete(); return v } catch (e: Exception) {
+                last = e
+                if (e.message?.contains("Text to Speech") == true) throw e
+            }
+        }
+        scratch.delete()
+        return null
+    }
 }

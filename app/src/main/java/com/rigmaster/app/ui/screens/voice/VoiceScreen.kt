@@ -94,7 +94,8 @@ fun VoiceScreen(onBack: () -> Unit) {
             }
             Panel(Modifier.fillMaxWidth()) {
                 Text("Add a voice by its id", color = Navy, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                Text("Paste the voice id from ElevenLabs. The app checks it and saves it here.", color = Muted, fontSize = 12.sp)
+                Text("Paste the voice id. The app checks it (also if I and l are mixed up) and saves it as your default voice.", color = Muted, fontSize = 12.sp)
+                Text("Use the id ChatGPT gave", color = Blue, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp).clickable { idText = "nwapqvtcI5BJsBngDRPg" })
                 OutlinedTextField(idText, { idText = it.trim() }, singleLine = true, placeholder = { Text("Voice id", fontSize = 14.sp) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp), shape = RoundedCornerShape(14.dp))
                 Spacer(Modifier.height(6.dp))
                 GradientButton("Check and save voice", enabled = !busy && VoiceStore.validId(idText)) {
@@ -103,10 +104,18 @@ fun VoiceScreen(onBack: () -> Unit) {
                     busy = true; note = null
                     scope.launch {
                         try {
-                            val v = withContext(Dispatchers.IO) { VoiceStore.lookup(key, idText) }
-                            VoiceStore.save(context, v.id, v.name); saved = VoiceStore.saved(context)
-                            if (VoiceStore.defaultId(context) == null) { VoiceStore.setDefault(context, v.id); defaultId = v.id }
-                            note = "Saved “${v.name}”."; idText = ""
+                            val found = withContext(Dispatchers.IO) {
+                                // First by reading the voice; if the key may not read voices, by a tiny test line.
+                                runCatching { VoiceStore.lookup(key, idText) }.getOrNull()
+                                    ?: VoiceStore.verifyBySpeaking(key, idText, File(context.cacheDir, "voice-test.mp3"))?.let { com.rigmaster.app.core.ai.SavedVoice(it, "My voice") }
+                            }
+                            if (found == null) note = "This id did not work with your key. Check the id, or Text to Speech access on the key."
+                            else {
+                                VoiceStore.save(context, found.id, found.name); saved = VoiceStore.saved(context)
+                                VoiceStore.setDefault(context, found.id); defaultId = found.id
+                                note = "Saved “${found.name}” and made it your default voice."; idText = ""
+                                credits(mapOf("xi-api-key" to key))
+                            }
                         } catch (e: Exception) { note = "Could not save: ${e.message ?: e.javaClass.simpleName}" }
                         busy = false
                     }
