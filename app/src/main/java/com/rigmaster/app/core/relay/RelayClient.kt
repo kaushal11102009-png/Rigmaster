@@ -36,6 +36,15 @@ object RelaySettings {
 object RelayClient {
     fun ping(appBase: String): JSONObject = JSONObject(Http.postJson("$appBase/ping", "{}"))
 
+    /** The AIs that have used the connector link: name, last time (ms) and how many times. */
+    class Ai(val name: String, val lastSeen: Long, val connects: Int)
+
+    fun clients(answer: JSONObject): List<Ai> {
+        val a = answer.optJSONArray("clients") ?: return emptyList()
+        return (0 until a.length()).map { a.getJSONObject(it) }
+            .map { Ai(it.optString("name"), it.optLong("last_seen"), it.optInt("connects")) }
+    }
+
     fun poll(appBase: String, version: String): JSONObject =
         JSONObject(Http.postJson("$appBase/poll", JSONObject().put("version", version).toString()))
 

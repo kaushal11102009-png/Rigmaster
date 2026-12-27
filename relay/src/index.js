@@ -45,7 +45,8 @@ export class Hub {
         const out = await this.logic.mcp(body);
         return out ? json(out) : new Response(null, { status: 202 });
       }
-      if (action === "ping") { await this.logic.seen(body.version); return json({ ok: true, name: "rigmaster-relay" }); }
+      if (action === "ping") { await this.logic.seen(body.version); return json({ ok: true, name: "rigmaster-relay", clients: await this.logic.clients() }); }
+      if (action === "clients") return json({ clients: await this.logic.clients() });
       if (action === "poll") return json({ job: await this.logic.poll(body.version) });
       if (action === "update") return json(await this.logic.update(body));
       return json({ error: "Not found" }, 404);

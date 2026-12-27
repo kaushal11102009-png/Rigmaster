@@ -25,6 +25,25 @@ object RelayUrls {
     /** The address to paste into Claude when adding the custom connector. */
     fun connector(base: String, token: String) = "$base/mcp/$token"
 
+    /** Splits a pasted connector link (https://host/mcp/SECRET) into server address and secret. Null if it is not one. */
+    fun fromLink(raw: String): Pair<String, String>? {
+        val s = raw.trim()
+        val base = normalize(s) ?: return null
+        val token = s.substringAfter("/mcp/", "").substringBefore('/').substringBefore('?').trim()
+        return if (tokenOk(token)) base to token else null
+    }
+
+    /** "just now", "5 min ago", "3 h ago", "2 days ago". */
+    fun ago(thenMs: Long, nowMs: Long): String {
+        val m = (nowMs - thenMs).coerceAtLeast(0) / 60000
+        return when {
+            m < 1 -> "just now"
+            m < 60 -> "$m min ago"
+            m < 60 * 24 -> "${m / 60} h ago"
+            else -> "${m / (60 * 24)} days ago"
+        }
+    }
+
     fun app(base: String, token: String) = "$base/app/$token"
 }
 

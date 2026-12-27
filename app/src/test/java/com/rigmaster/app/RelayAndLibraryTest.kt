@@ -42,6 +42,14 @@ class RelayAndLibraryTest {
         assertFalse(RelayUrls.tokenOk("a".repeat(30) + "/"))
         assertTrue(RelayUrls.tokenOk("a".repeat(24)))
         assertEquals("https://a.dev/mcp/tok", RelayUrls.connector("https://a.dev", "tok"))
+        val tok = "testsecret0123456789abcdefghij"
+        assertEquals("https://a.workers.dev" to tok, RelayUrls.fromLink(" https://A.workers.dev/mcp/$tok "))
+        assertNull(RelayUrls.fromLink("https://a.workers.dev/"))
+        assertNull(RelayUrls.fromLink("https://a.workers.dev/mcp/short"))
+        assertEquals("just now", RelayUrls.ago(1000, 20000))
+        assertEquals("5 min ago", RelayUrls.ago(0, 5 * 60000 + 1))
+        assertEquals("3 h ago", RelayUrls.ago(0, 3 * 3600000L))
+        assertEquals("2 days ago", RelayUrls.ago(0, 2 * 86400000L))
         assertEquals("https://a.dev/app/tok", RelayUrls.app("https://a.dev", "tok"))
     }
 
