@@ -12,6 +12,8 @@ import com.rigmaster.app.ui.screens.connect.ConnectScreen
 import com.rigmaster.app.ui.screens.downloads.DownloadsScreen
 import com.rigmaster.app.ui.screens.history.HistoryScreen
 import com.rigmaster.app.ui.screens.keys.KeysScreen
+import com.rigmaster.app.ui.screens.settings.SettingsScreen
+import com.rigmaster.app.ui.screens.voice.VoiceScreen
 import com.rigmaster.app.ui.screens.video.VideoScreen
 import com.rigmaster.app.ui.screens.jobs.JobsScreen
 import com.rigmaster.app.ui.screens.home.HomeScreen
@@ -41,6 +43,8 @@ fun OptimusNavGraph(start: String = "splash") {
         composable("history") { HistoryScreen(onBack = { nav.popBackStack() }) }
         composable("connect") { ConnectScreen(onNav = go) }
         composable("keys") { KeysScreen(onNav = go) }
+        composable("voice") { VoiceScreen(onBack = { nav.popBackStack() }) }
+        composable("settings") { SettingsScreen(onBack = { nav.popBackStack() }, onNav = go) }
         composable("video") { VideoScreen(onNav = go) }
         composable("jobs") { JobsScreen(onNav = go, onHistory = { nav.navigate("history") }) }
         composable("library") {

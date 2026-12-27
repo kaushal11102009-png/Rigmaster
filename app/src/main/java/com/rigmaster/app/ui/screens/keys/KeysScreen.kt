@@ -143,6 +143,10 @@ fun KeysScreen(onNav: (String) -> Unit) {
                 Text("Tap to add a new API key", color = Muted, fontSize = 10.sp)
             }
             GradientButton("Add New Key") { addPicker = true }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LinkCard("ElevenLabs Voices", "Search and play your voices", Modifier.weight(1f)) { onNav("voice") }
+                LinkCard("Settings", "Text size, permissions", Modifier.weight(1f)) { onNav("settings") }
+            }
             Spacer(Modifier.height(6.dp))
         }
         OxNavBar("keys", onNav)
@@ -202,4 +206,15 @@ private fun Pill(text: String, colour: Color, enabled: Boolean, onClick: () -> U
         modifier = Modifier.clip(RoundedCornerShape(50)).background(colour.copy(alpha = 0.12f)).clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp)
     )
+}
+
+@Composable
+private fun LinkCard(title: String, sub: String, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.shadow(3.dp, RoundedCornerShape(16.dp), ambientColor = Color(0xFF7FA6E8), spotColor = Color(0xFF7FA6E8))
+            .clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.92f)).clickable(onClick = onClick).padding(12.dp)
+    ) {
+        Text(title, color = Navy, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, maxLines = 1)
+        Text(sub, color = Muted, fontSize = 10.sp, maxLines = 2)
+    }
 }

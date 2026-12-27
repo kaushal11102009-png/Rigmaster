@@ -47,6 +47,7 @@ fun OptimusTheme(
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
     val view = LocalView.current
+    androidx.compose.runtime.LaunchedEffect(Unit) { com.rigmaster.app.core.settings.TextScale.load(view.context) }
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
@@ -55,9 +56,9 @@ fun OptimusTheme(
         }
     }
 
-    // Keeps the layout compact on every phone: system font size is capped and everything is a little smaller.
+    // Text size is the person's own choice (Settings); the phone's system font size is ignored so the layout stays predictable.
     val d = LocalDensity.current
-    CompositionLocalProvider(LocalDensity provides Density(d.density * 1.0f, d.fontScale.coerceAtMost(1.0f))) {
+    CompositionLocalProvider(LocalDensity provides Density(d.density * 1.0f, com.rigmaster.app.core.settings.TextScale.value)) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,
