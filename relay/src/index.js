@@ -14,6 +14,17 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const parts = url.pathname.split("/").filter(Boolean);
+    // Public sign-in details of the Optimus X app (OAuth "client ID metadata document"). No secrets in it.
+    if (parts.length === 2 && parts[0] === "oauth" && parts[1] === "client.json") {
+      return new Response(JSON.stringify({
+        client_id: `${url.origin}/oauth/client.json`,
+        client_name: "Optimus X",
+        redirect_uris: ["optimusx://oauth"],
+        grant_types: ["authorization_code", "refresh_token"],
+        response_types: ["code"],
+        token_endpoint_auth_method: "none",
+      }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=300" } });
+    }
     if (parts.length === 0) return new Response("Optimus X relay is running.", { headers: { "content-type": "text/plain" } });
     const token = env.TOKEN;
     if (typeof token !== "string" || token.length < 24) return json({ error: "The TOKEN secret is not set (at least 24 characters)." }, 500);
