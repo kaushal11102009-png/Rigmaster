@@ -177,6 +177,23 @@ export class HubLogic {
     return { ok: true, cancel: j.cancelRequested === true };
   }
 
+  // ---- which AIs used the link ----
+  async client(info) {
+    const name = clip(String((info && info.name) || "Unknown AI"), 60);
+    const key = "client:" + name.toLowerCase();
+    const old = (await this.s.get(key)) || { name, firstSeen: this.now(), count: 0 };
+    old.version = clip(String((info && info.version) || ""), 30);
+    old.lastSeen = this.now();
+    old.count += 1;
+    await this.s.put(key, old);
+  }
+
+  async clients() {
+    const m = await this.s.list({ prefix: "client:" });
+    return [...m.values()].sort((a, b) => b.lastSeen - a.lastSeen).slice(0, 20)
+      .map((c) => ({ name: c.name, version: c.version, first_seen: c.firstSeen, last_seen: c.lastSeen, connects: c.count }));
+  }
+
   async status() {
     const a = (await this.s.get("app")) || null;
     const jobs = await this.#jobs();
@@ -200,6 +217,7 @@ export class HubLogic {
     switch (msg.method) {
       case "initialize": {
         const want = msg.params && msg.params.protocolVersion;
+        await this.client(msg.params && msg.params.clientInfo);
         return ok({
           protocolVersion: SERVER_VERSIONS.includes(want) ? want : SERVER_VERSIONS[0],
           capabilities: { tools: { listChanged: false } },

@@ -94,3 +94,18 @@ test("animation names in the tool schema match what the app can make", () => {
   const v = TOOLS.find((t) => t.name === "request_video");
   assert.deepEqual(v.inputSchema.properties.animations.items.enum, ANIMATIONS);
 });
+
+test("the AIs that used the link are listed with their last time", async () => {
+  let now = 1_000_000;
+  const h = new HubLogic(fakeStorage(), () => now);
+  await h.mcp({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26", clientInfo: { name: "Claude", version: "1.0" } } });
+  now += 5000;
+  await h.mcp({ jsonrpc: "2.0", id: 2, method: "initialize", params: { protocolVersion: "2025-03-26", clientInfo: { name: "Claude", version: "1.0" } } });
+  now += 5000;
+  await h.mcp({ jsonrpc: "2.0", id: 3, method: "initialize", params: { clientInfo: { name: "Other AI" } } });
+  const c = await h.clients();
+  assert.equal(c.length, 2);
+  assert.equal(c[0].name, "Other AI");
+  assert.equal(c[1].connects, 2);
+  assert.equal(c[1].first_seen, 1_000_000);
+});
