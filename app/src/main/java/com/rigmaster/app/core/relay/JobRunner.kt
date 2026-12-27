@@ -63,7 +63,7 @@ object JobRunner {
     private suspend fun process(app: Context, appBase: String, job: JSONObject) {
         val id = job.optString("id")
         val hid = "c-$id"
-        HistoryLog.start(hid, "claude", job.optString("kind"), job.optString("topic").ifBlank { "(no topic)" }, job.optJSONObject("params")?.toString()?.take(400).orEmpty())
+        HistoryLog.start(hid, job.optString("ai").ifBlank { "Claude" }, job.optString("kind"), job.optString("topic").ifBlank { "(no topic)" }, job.optJSONObject("params")?.toString()?.take(400).orEmpty())
         state.value = State("busy", "Working on a request from Claude: ${job.optString("topic")}", System.currentTimeMillis(), id)
         val cancelFlag = java.util.concurrent.atomic.AtomicBoolean(false)
         var lastProgressSent = 0L

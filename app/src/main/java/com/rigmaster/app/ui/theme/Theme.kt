@@ -57,7 +57,7 @@ fun OptimusTheme(
 
     // Keeps the layout compact on every phone: system font size is capped and everything is a little smaller.
     val d = LocalDensity.current
-    CompositionLocalProvider(LocalDensity provides Density(d.density * 0.9f, d.fontScale.coerceAtMost(1.0f))) {
+    CompositionLocalProvider(LocalDensity provides Density(d.density * 1.0f, d.fontScale.coerceAtMost(1.0f))) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,

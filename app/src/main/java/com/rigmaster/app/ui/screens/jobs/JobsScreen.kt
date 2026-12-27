@@ -65,7 +65,7 @@ private fun ActiveJob(e: HistoryEntry, p: Float?) {
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(if (e.origin == "claude") "REQUEST FROM CLAUDE" else "YOUR JOB", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(if (e.origin != "you") "REQUEST FROM ${e.origin.uppercase()}" else "YOUR JOB", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Text(e.topic.ifBlank { "(no topic)" }, color = Navy, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp, maxLines = 2)
                 Text(e.request, color = Muted, fontSize = 12.sp, maxLines = 3)
             }
@@ -89,7 +89,7 @@ private fun RecentRow(e: HistoryEntry) {
             val c = when (e.status) { "done" -> Color(0xFF2E7D32); "failed" -> Color(0xFFC62828); else -> Color(0xFF8D6E00) }
             Text(e.status.uppercase(), color = c, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
-        Text("${if (e.origin == "claude") "Claude" else "You"} • ${e.kind} • ${day.format(Date(e.createdAt))}", color = Muted, fontSize = 12.sp)
+        Text("${if (e.origin != "you") e.origin else "You"} • ${e.kind} • ${day.format(Date(e.createdAt))}", color = Muted, fontSize = 12.sp)
         e.outputs.firstOrNull()?.let { Text("→ ${it.where}", color = Blue, fontSize = 12.sp) }
         e.error?.let { Text(it, color = Color(0xFFC62828), fontSize = 12.sp, maxLines = 3) }
     }

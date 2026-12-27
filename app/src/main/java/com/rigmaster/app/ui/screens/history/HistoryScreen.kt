@@ -67,7 +67,7 @@ private fun EntryCard(e: HistoryEntry) {
             Text(e.topic.ifBlank { "(no topic)" }, Modifier.weight(1f), color = Navy, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = if (open) 4 else 1)
             Text(e.status.uppercase(), color = colour(e.status), fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
-        val who = if (e.origin == "claude") "Asked by Claude" else "Done by you"
+        val who = if (e.origin != "you") "Asked by ${e.origin}" else "Done by you"
         val what = when (e.kind) { "video" -> "video"; "rig" -> "rig"; else -> "download" }
         Text("$who • $what • ${at(e.createdAt)}", color = Muted, fontSize = 12.sp)
         if (e.request.isNotBlank()) Text(e.request, color = Muted, fontSize = 12.sp, maxLines = if (open) 12 else 2)

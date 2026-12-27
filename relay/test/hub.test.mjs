@@ -109,3 +109,11 @@ test("the AIs that used the link are listed with their last time", async () => {
   assert.equal(c[1].connects, 2);
   assert.equal(c[1].first_seen, 1_000_000);
 });
+
+test("a request remembers which AI sent it and the phone gets the name", async () => {
+  const h = new HubLogic(fakeStorage());
+  await h.mcp({ jsonrpc: "2.0", id: 1, method: "initialize", params: { clientInfo: { name: "Claude" } } });
+  await call(h, "request_rig", { model_query: "dog" });
+  const job = await h.poll("v");
+  assert.equal(job.ai, "Claude");
+});

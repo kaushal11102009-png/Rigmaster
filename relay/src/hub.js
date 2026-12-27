@@ -125,7 +125,7 @@ export class HubLogic {
     const t = this.now();
     const id = "r" + t.toString(36) + Math.floor(Math.random() * 1296).toString(36).padStart(2, "0");
     const job = {
-      id, kind, topic: clip(args.topic || params.model_query || "request", 200), params, status: "pending", progress: 0,
+      id, kind, topic: clip(args.topic || params.model_query || "request", 200), params, ai: (await this.s.get("lastClient")) || "Claude", status: "pending", progress: 0,
       steps: [], models: [], result: null, error: null, cancelRequested: false, createdAt: t, updatedAt: t,
     };
     await this.s.put("job:" + id, job);
@@ -158,7 +158,7 @@ export class HubLogic {
     next.updatedAt = this.now();
     next.steps.push({ t: this.now(), text: "Picked up by the phone" });
     await this.s.put("job:" + next.id, next);
-    return { id: next.id, kind: next.kind, topic: next.topic, params: next.params };
+    return { id: next.id, kind: next.kind, topic: next.topic, params: next.params, ai: next.ai || "Claude" };
   }
 
   async update(p) {
@@ -186,6 +186,7 @@ export class HubLogic {
     old.lastSeen = this.now();
     old.count += 1;
     await this.s.put(key, old);
+    await this.s.put("lastClient", name);
   }
 
   async clients() {
