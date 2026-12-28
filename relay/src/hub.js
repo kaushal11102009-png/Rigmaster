@@ -60,6 +60,25 @@ export const TOOLS = [
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
   },
   {
+    name: "send_file",
+    description:
+      "Send a finished file (for example the MP4 Claude rendered) to the Optimus X phone app, byte for byte, with no quality loss. " +
+      "Cut the file into pieces of at most 48000 bytes, base64-encode each piece, and call this once per piece (part 1..parts, any order, repeats are fine). " +
+      "When every piece has arrived the phone downloads and saves the file in Movies/OptimusX and adds it to History. Use the same file_id for all pieces of one file.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        file_id: { type: "string", description: "Any short id (letters and digits) shared by all pieces of this file, e.g. 'apple1'." },
+        name: { type: "string", description: "File name with extension, e.g. apple.mp4 (mp4, mp3, wav, png, jpg, glb)." },
+        topic: { type: "string", description: "What the file is (shown in History)." },
+        part: { type: "integer", minimum: 1 },
+        parts: { type: "integer", minimum: 1, maximum: 400 },
+        content: { type: "string", description: "Base64 of this piece (max 64000 characters)." },
+      },
+      required: ["file_id", "name", "part", "parts", "content"],
+    },
+  },
+  {
     name: "app_status",
     description: "Whether the phone app is online (it polls every few seconds while open), its version, and how many requests wait.",
     inputSchema: { type: "object", properties: {} },
@@ -178,6 +197,49 @@ export class HubLogic {
     return { ok: true, cancel: j.cancelRequested === true };
   }
 
+  // ---- files from Claude to the phone ----
+  async putPart(a) {
+    const fid = String(a.file_id || "");
+    if (!/^[A-Za-z0-9]{1,24}$/.test(fid)) throw new Error("file_id must be 1-24 letters or digits.");
+    const name = String(a.name || "").replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 80);
+    if (!/\.(mp4|mp3|wav|png|jpg|jpeg|glb|webm)$/i.test(name)) throw new Error("name must end in mp4, mp3, wav, png, jpg, glb or webm.");
+    const part = a.part, parts = a.parts;
+    if (!Number.isInteger(part) || !Number.isInteger(parts) || parts < 1 || parts > 400 || part < 1 || part > parts) throw new Error("part must be 1..parts and parts 1..400.");
+    const c = String(a.content || "");
+    if (!c || c.length > 65000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(c)) throw new Error("content must be base64, at most 65000 characters.");
+    const meta = (await this.s.get("filemeta:" + fid)) || { id: fid, name, parts, got: [], topic: "", ai: "Claude", createdAt: this.now() };
+    if (meta.parts !== parts) throw new Error("parts changed between calls.");
+    meta.name = name;
+    meta.topic = clip(a.topic || meta.topic || name, 200);
+    meta.ai = (await this.s.get("lastClient")) || meta.ai;
+    await this.s.put(`filepart:${fid}:${String(part).padStart(4, "0")}`, c);
+    if (!meta.got.includes(part)) meta.got.push(part);
+    meta.updatedAt = this.now();
+    await this.s.put("filemeta:" + fid, meta);
+    return { file_id: fid, received: meta.got.length, of: parts, complete: meta.got.length === parts,
+      note: meta.got.length === parts ? "All pieces arrived. The phone will save the file the next time it checks (a few seconds if the app is open)." : undefined };
+  }
+
+  async filesReady() {
+    const m = await this.s.list({ prefix: "filemeta:" });
+    return [...m.values()].filter((f) => f.got.length === f.parts)
+      .map((f) => ({ id: f.id, name: f.name, parts: f.parts, topic: f.topic, ai: f.ai }));
+  }
+
+  async filePart(id, part) {
+    const c = await this.s.get(`filepart:${String(id)}:${String(part).padStart(4, "0")}`);
+    if (!c) throw new Error("No such piece.");
+    return { content: c };
+  }
+
+  async fileDone(id) {
+    id = String(id || "");
+    const m = await this.s.list({ prefix: `filepart:${id}:` });
+    for (const k of m.keys()) await this.s.delete(k);
+    await this.s.delete("filemeta:" + id);
+    return { ok: true };
+  }
+
   // ---- which AIs used the link ----
   async client(info) {
     const name = clip(String((info && info.name) || "Unknown AI"), 60);
@@ -249,6 +311,8 @@ export class HubLogic {
           } else if (name === "cancel_request") {
             const j = await this.cancel(String(a.id || ""));
             out = { id: j.id, status: j.status, note: j.cancelRequested ? "Stop requested; the phone will stop at its next step." : undefined };
+          } else if (name === "send_file") {
+            out = await this.putPart(a);
           } else if (name === "app_status") {
             out = await this.status();
           } else {

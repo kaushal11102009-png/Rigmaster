@@ -52,6 +52,8 @@ object JobRunner {
                     process(app, s.appBase, job)
                     continue
                 }
+                runCatching { FileReceiver.receiveAll(app, s.appBase) }
+                    .onFailure { state.value = State("error", "A file from Claude could not be saved: ${it.message ?: it.javaClass.simpleName}", state.value.lastContact, null) }
                 delay(8000)
             } catch (e: Exception) {
                 state.value = State("error", "Cannot reach the relay: ${e.message ?: e.javaClass.simpleName}", state.value.lastContact, null)

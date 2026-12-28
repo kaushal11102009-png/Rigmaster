@@ -117,3 +117,21 @@ test("a request remembers which AI sent it and the phone gets the name", async (
   const job = await h.poll("v");
   assert.equal(job.ai, "Claude");
 });
+
+test("file pieces are collected and become ready only when complete", async () => {
+  const h = new HubLogic(fakeStorage());
+  const a = { file_id: "f1", name: "a.mp4", topic: "t", parts: 2 };
+  let r = text(await call(h, "send_file", { ...a, part: 2, content: "QUJD" }));
+  assert.equal(r.complete, false);
+  assert.deepEqual(await h.filesReady(), []);
+  r = text(await call(h, "send_file", { ...a, part: 1, content: "REVG" }));
+  assert.equal(r.complete, true);
+  assert.equal((await h.filesReady()).length, 1);
+  assert.equal((await h.filePart("f1", 1)).content, "REVG");
+  await h.fileDone("f1");
+  assert.deepEqual(await h.filesReady(), []);
+  const bad = await call(h, "send_file", { ...a, part: 1, content: "not base64!" });
+  assert.equal(bad.result.isError, true);
+  const bad2 = await call(h, "send_file", { ...a, name: "x.exe", part: 1, content: "QUJD" });
+  assert.equal(bad2.result.isError, true);
+});
