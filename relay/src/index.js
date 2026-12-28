@@ -59,6 +59,9 @@ export class Hub {
       if (action === "ping") { await this.logic.seen(body.version); return json({ ok: true, name: "rigmaster-relay", clients: await this.logic.clients() }); }
       if (action === "clients") return json({ clients: await this.logic.clients() });
       if (action === "poll") return json({ job: await this.logic.poll(body.version) });
+      if (action === "files") return json({ files: await this.logic.filesReady() });
+      if (action === "file_part") return json(await this.logic.filePart(body.id, body.part));
+      if (action === "file_done") return json(await this.logic.fileDone(body.id));
       if (action === "update") return json(await this.logic.update(body));
       return json({ error: "Not found" }, 404);
     } catch (e) {
